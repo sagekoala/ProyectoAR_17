@@ -105,3 +105,9 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# ProyectoAR: generated locally by "ProyectoAR > Generar escena principal" (MainSceneBuilder)
+/Assets/_Project/Generated/
+/Assets/_Project/Generated.meta
+/Assets/_Project/Scenes/
+/Assets/_Project/Scenes.meta

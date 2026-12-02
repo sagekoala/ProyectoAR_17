@@ -19,6 +19,7 @@ public class SurfaceProbe : MonoBehaviour
     float proximoLog;
     int intentos;
     int aciertos;
+    Vector3 normalSuave;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
@@ -47,27 +48,48 @@ public class SurfaceProbe : MonoBehaviour
         if (marca == null) CrearMarca();
 
         intentos++;
-        bool hay = rayos.Raycast(new Ray(cam.transform.position, cam.transform.forward), impactos, TrackableType.Depth);
-        marca.gameObject.SetActive(hay && impactos.Count > 0);
+        Vector3 origen = cam.transform.position;
+        Vector3 dir = cam.transform.forward;
+        bool hay = Impacto(origen, dir, out Pose centro, out float distancia);
+        marca.gameObject.SetActive(hay);
 
-        if (hay && impactos.Count > 0)
+        if (hay)
         {
             aciertos++;
-            var h = impactos[0];
-            Vector3 normal = h.pose.up;
-            marca.position = h.pose.position;
+
+            // Normal calculada con tres impactos cercanos (centro, un poco a la derecha, un poco arriba).
+            Vector3 p0 = centro.position;
+            Vector3 normal = centro.up;
+            string origenNormal = "pose";
+            Vector3 dirDer = Quaternion.AngleAxis(4f, cam.transform.up) * dir;
+            Vector3 dirArr = Quaternion.AngleAxis(-4f, cam.transform.right) * dir;
+            if (Impacto(origen, dirDer, out Pose p1, out _) && Impacto(origen, dirArr, out Pose p2, out _))
+            {
+                Vector3 n = Vector3.Cross(p1.position - p0, p2.position - p0);
+                if (n.sqrMagnitude > 1e-8f)
+                {
+                    n.Normalize();
+                    if (Vector3.Dot(n, origen - p0) < 0f) n = -n;
+                    normal = n;
+                    origenNormal = "3pts";
+                }
+            }
+            normalSuave = Vector3.Slerp(normalSuave == Vector3.zero ? normal : normalSuave, normal, 0.2f);
+
+            marca.position = p0;
 
             string tipo;
             Color color;
-            if (normal.y > 0.7f) { tipo = "Suelo/Mesa"; color = Color.green; }
-            else if (normal.y < -0.7f) { tipo = "Techo"; color = Color.white; }
+            if (normalSuave.y > 0.7f) { tipo = "Suelo/Mesa"; color = Color.green; }
+            else if (normalSuave.y < -0.7f) { tipo = "Techo"; color = Color.white; }
             else { tipo = "Pared"; color = Color.cyan; }
 
             render.material.color = color;
             texto.color = color;
-            texto.text = tipo + " " + h.distance.ToString("0.00") + "m";
-            texto.transform.position = h.pose.position + Vector3.up * 0.1f;
-            texto.transform.rotation = Quaternion.LookRotation(texto.transform.position - cam.transform.position);
+            texto.text = tipo + " " + distancia.ToString("0.00") + "m\nn.y=" + normalSuave.y.ToString("0.00") +
+                " (" + origenNormal + ") pose.up.y=" + centro.up.y.ToString("0.00");
+            texto.transform.position = p0 + Vector3.up * 0.1f;
+            texto.transform.rotation = Quaternion.LookRotation(texto.transform.position - origen);
         }
 
         if (Time.unscaledTime >= proximoLog)
@@ -81,6 +103,19 @@ public class SurfaceProbe : MonoBehaviour
                 " rayos_manager=" + (rayos.subsystem == null ? "SUBSISTEMA=null" : (rayos.subsystem.running ? "corriendo" : "parado")) +
                 " | oclusion " + occ);
         }
+    }
+
+    bool Impacto(Vector3 origen, Vector3 dir, out Pose pose, out float distancia)
+    {
+        pose = default;
+        distancia = 0f;
+        if (rayos.Raycast(new Ray(origen, dir), impactos, TrackableType.Depth) && impactos.Count > 0)
+        {
+            pose = impactos[0].pose;
+            distancia = impactos[0].distance;
+            return true;
+        }
+        return false;
     }
 
     void CrearMarca()
@@ -98,6 +133,6 @@ public class SurfaceProbe : MonoBehaviour
         texto = go.AddComponent<TextMeshPro>();
         texto.fontSize = 1.5f;
         texto.alignment = TextAlignmentOptions.Center;
-        texto.rectTransform.sizeDelta = new Vector2(2f, 0.5f);
+        texto.rectTransform.sizeDelta = new Vector2(3f, 0.8f);
     }
 }

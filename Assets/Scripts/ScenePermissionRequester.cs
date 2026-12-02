@@ -51,9 +51,9 @@ public class ScenePermissionRequester : MonoBehaviour
     // Apaga y vuelve a encender los managers para que empiecen a detectar con el permiso ya dado.
     IEnumerator ReiniciarManagers()
     {
-        var planos = FindFirstObjectByType<ARPlaneManager>();
-        var cajas = FindFirstObjectByType<ARBoundingBoxManager>();
-        var malla = FindFirstObjectByType<ARMeshManager>();
+        var planos = FindAnyObjectByType<ARPlaneManager>();
+        var cajas = FindAnyObjectByType<ARBoundingBoxManager>();
+        var malla = FindAnyObjectByType<ARMeshManager>();
 
         if (planos != null) planos.enabled = false;
         if (cajas != null) cajas.enabled = false;

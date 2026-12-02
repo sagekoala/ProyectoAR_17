@@ -14,7 +14,7 @@ public class SurfaceProbe : MonoBehaviour
     AROcclusionManager oclusion;
     Transform marca;
     TextMeshPro texto;
-    Renderer render;
+    TextMeshPro puntoTexto;
     readonly List<ARRaycastHit> impactos = new List<ARRaycastHit>();
     float proximoLog;
     int intentos;
@@ -52,6 +52,7 @@ public class SurfaceProbe : MonoBehaviour
         Vector3 dir = cam.transform.forward;
         bool hay = Impacto(origen, dir, out Pose centro, out float distancia);
         marca.gameObject.SetActive(hay);
+        texto.gameObject.SetActive(hay);
 
         if (hay)
         {
@@ -84,7 +85,8 @@ public class SurfaceProbe : MonoBehaviour
             else if (normalSuave.y < -0.7f) { tipo = "Techo"; color = Color.white; }
             else { tipo = "Pared"; color = Color.cyan; }
 
-            render.material.color = color;
+            puntoTexto.color = color;
+            marca.rotation = Quaternion.LookRotation(marca.position - origen);
             texto.color = color;
             texto.text = tipo + " " + distancia.ToString("0.00") + "m\nn.y=" + normalSuave.y.ToString("0.00") +
                 " (" + origenNormal + ") pose.up.y=" + centro.up.y.ToString("0.00");
@@ -120,13 +122,15 @@ public class SurfaceProbe : MonoBehaviour
 
     void CrearMarca()
     {
-        var esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        esfera.name = "MarcaSuperficie";
-        esfera.transform.localScale = Vector3.one * 0.05f;
-        Destroy(esfera.GetComponent<Collider>());
-        DontDestroyOnLoad(esfera);
-        marca = esfera.transform;
-        render = esfera.GetComponent<Renderer>();
+        // Marca = un "+" de TextMeshPro (la esfera salia magenta: shader no incluido en el build).
+        var punto = new GameObject("MarcaSuperficie");
+        DontDestroyOnLoad(punto);
+        puntoTexto = punto.AddComponent<TextMeshPro>();
+        puntoTexto.text = "+";
+        puntoTexto.fontSize = 3f;
+        puntoTexto.alignment = TextAlignmentOptions.Center;
+        puntoTexto.rectTransform.sizeDelta = new Vector2(1f, 1f);
+        marca = punto.transform;
 
         var go = new GameObject("EtiquetaSuperficie");
         DontDestroyOnLoad(go);

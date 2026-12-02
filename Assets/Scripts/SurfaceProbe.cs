@@ -3,6 +3,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
+using UnityEngine.XR.Hands;
+using Unity.XR.CoreUtils;
 
 // Prueba de superficies sin usar el modelo de escena de Meta.
 // Lanza un rayo desde la mirada contra la profundidad del entorno y marca el punto de impacto.
@@ -20,6 +22,8 @@ public class SurfaceProbe : MonoBehaviour
     int intentos;
     int aciertos;
     Vector3 normalSuave;
+    XRHandSubsystem manos;
+    XROrigin origenXR;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
@@ -50,6 +54,8 @@ public class SurfaceProbe : MonoBehaviour
         intentos++;
         Vector3 origen = cam.transform.position;
         Vector3 dir = cam.transform.forward;
+        bool conMano = DedoDerecho(out Vector3 origenDedo, out Vector3 dirDedo, out bool pellizco);
+        if (conMano) { origen = origenDedo; dir = dirDedo; }
         bool hay = Impacto(origen, dir, out Pose centro, out float distancia);
         marca.gameObject.SetActive(hay);
         texto.gameObject.SetActive(hay);
@@ -88,7 +94,7 @@ public class SurfaceProbe : MonoBehaviour
             puntoTexto.color = color;
             marca.rotation = Quaternion.LookRotation(marca.position - origen);
             texto.color = color;
-            texto.text = tipo + " " + distancia.ToString("0.00") + "m\nn.y=" + normalSuave.y.ToString("0.00") +
+            texto.text = (conMano ? (pellizco ? "[PELLIZCO] " : "[mano] ") : "[mirada] ") + tipo + " " + distancia.ToString("0.00") + "m\nn.y=" + normalSuave.y.ToString("0.00") +
                 " (" + origenNormal + ") pose.up.y=" + centro.up.y.ToString("0.00");
             texto.transform.position = p0 + Vector3.up * 0.1f;
             texto.transform.rotation = Quaternion.LookRotation(texto.transform.position - origen);
@@ -105,6 +111,41 @@ public class SurfaceProbe : MonoBehaviour
                 " rayos_manager=" + (rayos.subsystem == null ? "SUBSISTEMA=null" : (rayos.subsystem.running ? "corriendo" : "parado")) +
                 " | oclusion " + occ);
         }
+    }
+
+    // Rayo desde el indice derecho (de la articulacion proximal a la punta). Pellizco = pulgar e indice juntos.
+    bool DedoDerecho(out Vector3 origen, out Vector3 dir, out bool pellizco)
+    {
+        origen = Vector3.zero;
+        dir = Vector3.forward;
+        pellizco = false;
+
+        if (manos == null)
+        {
+            var lista = new List<XRHandSubsystem>();
+            SubsystemManager.GetSubsystems(lista);
+            if (lista.Count > 0) manos = lista[0];
+        }
+        if (manos == null || !manos.running) return false;
+        if (origenXR == null) origenXR = FindAnyObjectByType<XROrigin>();
+        if (origenXR == null) return false;
+
+        var mano = manos.rightHand;
+        if (!mano.isTracked) return false;
+
+        if (!mano.GetJoint(XRHandJointID.IndexTip).TryGetPose(out Pose punta)) return false;
+        if (!mano.GetJoint(XRHandJointID.IndexProximal).TryGetPose(out Pose baseDedo)) return false;
+        if (!mano.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out Pose pulgar)) return false;
+
+        var t = origenXR.transform;
+        Vector3 pPunta = t.TransformPoint(punta.position);
+        Vector3 pBase = t.TransformPoint(baseDedo.position);
+        Vector3 pPulgar = t.TransformPoint(pulgar.position);
+
+        origen = pPunta;
+        dir = (pPunta - pBase).normalized;
+        pellizco = Vector3.Distance(pPunta, pPulgar) < 0.025f;
+        return true;
     }
 
     bool Impacto(Vector3 origen, Vector3 dir, out Pose pose, out float distancia)

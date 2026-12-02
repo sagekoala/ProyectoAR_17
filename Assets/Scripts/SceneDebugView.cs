@@ -51,7 +51,18 @@ public class SceneDebugView : MonoBehaviour
             proximoLog = Time.unscaledTime + 3f;
             int numMallas = malla != null ? malla.meshes.Count : 0;
             Debug.Log("[AR] planos=" + numPlanos + " cajas=" + numCajas + " mallas=" + numMallas);
+            Debug.Log("[AR] diag: sesion=" + ARSession.state +
+                " | planos " + Estado(planos != null, planos != null && planos.enabled, planos != null && planos.subsystem != null, planos != null && planos.subsystem != null && planos.subsystem.running) +
+                " | cajas " + Estado(cajas != null, cajas != null && cajas.enabled, cajas != null && cajas.subsystem != null, cajas != null && cajas.subsystem != null && cajas.subsystem.running) +
+                " | malla " + Estado(malla != null, malla != null && malla.enabled, malla != null && malla.subsystem != null, malla != null && malla.subsystem != null && malla.subsystem.running));
         }
+    }
+
+    static string Estado(bool hayManager, bool activo, bool haySub, bool corriendo)
+    {
+        if (!hayManager) return "sinManager";
+        string sub = !haySub ? "SUBSISTEMA=null" : "subsistema=" + (corriendo ? "corriendo" : "parado");
+        return "manager=" + (activo ? "on" : "off") + " " + sub;
     }
 
     int ActualizarPlanos(Camera cam)

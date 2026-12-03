@@ -26,6 +26,11 @@ public class Bonsai : MonoBehaviour
 
     public static Bonsai Plantar(Vector3 punto)
     {
+        return Plantar(punto, Vector3.up);
+    }
+
+    public static Bonsai Plantar(Vector3 punto, Vector3 normal)
+    {
         todos.RemoveAll(b => b == null);
         while (todos.Count >= MaxBonsais)
         {
@@ -35,6 +40,8 @@ public class Bonsai : MonoBehaviour
 
         var go = new GameObject("Bonsai");
         go.transform.position = punto;
+        if (normal.sqrMagnitude > 1e-8f)
+            go.transform.rotation = Quaternion.FromToRotation(Vector3.up, normal.normalized) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
         var b = go.AddComponent<Bonsai>();
         b.Construir();
         todos.Add(b);

@@ -228,7 +228,8 @@ public class SeedThrower : MonoBehaviour
         string tipo = "?";
         string detalle = "sin normal";
         Color color = Color.yellow;
-        if (cam != null && NormalDesde(cam, punto, out Vector3 n))
+        Vector3 n = Vector3.up;
+        if (cam != null && NormalDesde(cam, punto, out n))
         {
             if (n.y > 0.7f)
             {
@@ -242,15 +243,35 @@ public class SeedThrower : MonoBehaviour
 
         Debug.Log("[AR] semilla: ATERRIZO en " + tipo + " " + detalle + " camY=" + (cam != null ? cam.transform.position.y.ToString("0.00") : "?"));
 
-        // Resultado segun la superficie.
-        if (tipo == "Mesa")
+        // Resultado segun la propiedad de la superficie (ver PropiedadesSuperficie).
+        string id = tipo;
+        Propiedad prop = Propiedad.Roca;
+        bool hayProp = tipo != "?";
+        if (hayProp)
         {
-            Bonsai.Plantar(punto);
-            Debug.Log("[AR] bonsai: plantado en " + punto.ToString("0.00"));
+            id = PropiedadesSuperficie.Id(tipo, n);
+            prop = PropiedadesSuperficie.Obtener(id);
+        }
+
+        if (hayProp && prop == Propiedad.Bonsai)
+        {
+            Bonsai.Plantar(punto, n);
+            PropiedadesSuperficie.Aviso(punto, id + ": Bonsai", cam, n);
+            Debug.Log("[AR] planta: bonsai en " + id);
             Destroy(t.gameObject);
             return;
         }
-        bool muere = tipo == "Suelo";
+        if (hayProp && prop == Propiedad.Enredadera)
+        {
+            Enredadera.Plantar(punto, n);
+            PropiedadesSuperficie.Aviso(punto, id + ": Enredadera", cam, n);
+            Debug.Log("[AR] planta: enredadera en " + id);
+            Destroy(t.gameObject);
+            return;
+        }
+        bool muere = tipo == "Suelo"; // Roca en el suelo: la semilla muere
+        if (hayProp) detalle += " [" + id + ": " + prop + "]";
+
         var r = t.GetComponent<Renderer>();
         if (r != null && r.enabled && r.material.HasProperty("_BaseColor")) r.material.SetColor("_BaseColor", color);
 

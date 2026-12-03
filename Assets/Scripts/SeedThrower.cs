@@ -12,8 +12,8 @@ using Unity.XR.CoreUtils;
 // Se crea sola al cargar la escena.
 public class SeedThrower : MonoBehaviour
 {
-    const float UmbralAgarrar = 0.025f;
-    const float UmbralSoltar = 0.045f;
+    const float UmbralAgarrar = 0.035f;
+    const float UmbralSoltar = 0.06f;
     const float Gravedad = -9.81f;
     const float TiempoMaximo = 6f;
     const float VelocidadMaxima = 8f;
@@ -34,6 +34,10 @@ public class SeedThrower : MonoBehaviour
     bool materialBuscado;
 
     Transform enMano;
+    float proximoLog;
+    float distMin = 1f;
+    int lanzadas;
+    int aterrizadasTotal;
     bool agarrando;
     readonly List<Semilla> vuelo = new List<Semilla>();
     readonly Queue<Transform> aterrizadas = new Queue<Transform>();
@@ -53,7 +57,18 @@ public class SeedThrower : MonoBehaviour
     {
         if (rayos == null) rayos = FindAnyObjectByType<ARRaycastManager>();
 
-        if (LeerMano(out Vector3 punto, out float dist))
+        bool hayMano = LeerMano(out Vector3 punto, out float dist);
+        if (hayMano && dist < distMin) distMin = dist;
+        if (Time.unscaledTime >= proximoLog)
+        {
+            proximoLog = Time.unscaledTime + 2f;
+            Debug.Log("[AR] semilla: mano=" + (hayMano ? "si" : "no") + " dist=" + dist.ToString("0.000") +
+                " distMin=" + distMin.ToString("0.000") + " agarrando=" + agarrando +
+                " lanzadas=" + lanzadas + " aterrizadas=" + aterrizadasTotal + " rayos=" + (rayos != null));
+            distMin = 1f;
+        }
+
+        if (hayMano)
         {
             Historial(punto);
 
@@ -61,6 +76,7 @@ public class SeedThrower : MonoBehaviour
             {
                 agarrando = true;
                 enMano = CrearSemilla();
+                Debug.Log("[AR] semilla: AGARRADA dist=" + dist.ToString("0.000"));
             }
             else if (agarrando && dist > UmbralSoltar)
             {
@@ -132,6 +148,8 @@ public class SeedThrower : MonoBehaviour
         }
         vel = Vector3.ClampMagnitude(vel * 1.3f, VelocidadMaxima);
 
+        lanzadas++;
+        Debug.Log("[AR] semilla: LANZADA vel=" + vel.magnitude.ToString("0.0") + " m/s");
         vuelo.Add(new Semilla { t = enMano, vel = vel, edad = 0f });
         enMano = null;
     }
@@ -171,6 +189,7 @@ public class SeedThrower : MonoBehaviour
     void Aterrizar(Transform t, Vector3 punto, Camera cam)
     {
         t.position = punto;
+        aterrizadasTotal++;
 
         string tipo = "?";
         Color color = Color.yellow;
@@ -181,6 +200,7 @@ public class SeedThrower : MonoBehaviour
             else { tipo = "Pared"; color = Color.cyan; }
         }
 
+        Debug.Log("[AR] semilla: ATERRIZO en " + tipo);
         var r = t.GetComponent<Renderer>();
         if (r != null && r.enabled && r.material.HasProperty("_BaseColor")) r.material.SetColor("_BaseColor", color);
 

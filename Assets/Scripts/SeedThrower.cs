@@ -213,26 +213,28 @@ public class SeedThrower : MonoBehaviour
         aterrizadasTotal++;
 
         string tipo = "?";
+        string detalle = "sin normal";
         Color color = Color.yellow;
         if (cam != null && NormalDesde(cam, punto, out Vector3 n))
         {
             if (n.y > 0.7f) { tipo = "Suelo/Mesa"; color = Color.green; }
-            else if (n.y < -0.7f) { tipo = "Techo"; color = Color.white; }
+            else if (n.y < -0.5f) { tipo = "Techo"; color = Color.white; }
             else { tipo = "Pared"; color = Color.cyan; }
+            detalle = "n.y=" + n.y.ToString("0.00") + " y=" + punto.y.ToString("0.00");
         }
 
-        Debug.Log("[AR] semilla: ATERRIZO en " + tipo);
+        Debug.Log("[AR] semilla: ATERRIZO en " + tipo + " " + detalle + " camY=" + (cam != null ? cam.transform.position.y.ToString("0.00") : "?"));
         var r = t.GetComponent<Renderer>();
         if (r != null && r.enabled && r.material.HasProperty("_BaseColor")) r.material.SetColor("_BaseColor", color);
 
         var et = new GameObject("Tipo").AddComponent<TextMeshPro>();
         et.transform.SetParent(t, false);
         et.transform.localPosition = new Vector3(0f, 2f, 0f);
-        et.text = tipo;
+        et.text = tipo + "\n" + detalle;
         et.fontSize = 1.2f;
         et.color = color;
         et.alignment = TextAlignmentOptions.Center;
-        et.rectTransform.sizeDelta = new Vector2(3f, 0.6f);
+        et.rectTransform.sizeDelta = new Vector2(3f, 1f);
         et.transform.rotation = Quaternion.LookRotation(et.transform.position - cam.transform.position);
 
         aterrizadas.Enqueue(t);

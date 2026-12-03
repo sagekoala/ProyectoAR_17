@@ -95,6 +95,19 @@ public class SeedThrower : MonoBehaviour
         }
 
         MoverSemillas();
+        EtiquetasHaciaCamara();
+    }
+
+    void EtiquetasHaciaCamara()
+    {
+        var cam = Camera.main;
+        if (cam == null) return;
+        foreach (var t in aterrizadas)
+        {
+            if (t == null || t.childCount == 0) continue;
+            var et = t.GetChild(0);
+            et.rotation = Quaternion.LookRotation(et.position - cam.transform.position);
+        }
     }
 
     // Punto de pellizco (entre pulgar e indice) y distancia entre las puntas.
@@ -217,8 +230,12 @@ public class SeedThrower : MonoBehaviour
         Color color = Color.yellow;
         if (cam != null && NormalDesde(cam, punto, out Vector3 n))
         {
-            if (n.y > 0.7f) { tipo = "Suelo/Mesa"; color = Color.green; }
-            else if (n.y < -0.5f) { tipo = "Techo"; color = Color.white; }
+            if (n.y > 0.7f)
+            {
+                if (punto.y < 0.2f) { tipo = "Suelo"; color = Color.green; }
+                else { tipo = "Mesa"; color = Color.yellow; }
+            }
+            else if (n.y < -0.5f) { tipo = "Techo"; color = Color.magenta; }
             else { tipo = "Pared"; color = Color.cyan; }
             detalle = "n.y=" + n.y.ToString("0.00") + " y=" + punto.y.ToString("0.00");
         }
@@ -235,6 +252,8 @@ public class SeedThrower : MonoBehaviour
         et.color = color;
         et.alignment = TextAlignmentOptions.Center;
         et.rectTransform.sizeDelta = new Vector2(3f, 1f);
+        float distCam = Vector3.Distance(cam.transform.position, punto);
+        et.transform.localScale = Vector3.one * Mathf.Max(1f, distCam / 1.5f);
         et.transform.rotation = Quaternion.LookRotation(et.transform.position - cam.transform.position);
 
         aterrizadas.Enqueue(t);
@@ -253,19 +272,25 @@ public class SeedThrower : MonoBehaviour
 
         Vector3 origen = cam.transform.position;
         Vector3 dir = (objetivo - origen).normalized;
-        Vector3 dirDer = Quaternion.AngleAxis(4f, cam.transform.up) * dir;
-        Vector3 dirArr = Quaternion.AngleAxis(-4f, cam.transform.right) * dir;
+        float[] angulos = { 4f, 8f, 12f };
 
-        if (!Punto(origen, dir, out Vector3 p0)) return false;
-        if (!Punto(origen, dirDer, out Vector3 p1)) return false;
-        if (!Punto(origen, dirArr, out Vector3 p2)) return false;
+        foreach (float ang in angulos)
+        {
+            Vector3 dirDer = Quaternion.AngleAxis(ang, cam.transform.up) * dir;
+            Vector3 dirArr = Quaternion.AngleAxis(-ang, cam.transform.right) * dir;
 
-        Vector3 n = Vector3.Cross(p1 - p0, p2 - p0);
-        if (n.sqrMagnitude < 1e-8f) return false;
-        n.Normalize();
-        if (Vector3.Dot(n, origen - p0) < 0f) n = -n;
-        normal = n;
-        return true;
+            if (!Punto(origen, dir, out Vector3 p0)) continue;
+            if (!Punto(origen, dirDer, out Vector3 p1)) continue;
+            if (!Punto(origen, dirArr, out Vector3 p2)) continue;
+
+            Vector3 n = Vector3.Cross(p1 - p0, p2 - p0);
+            if (n.sqrMagnitude < 1e-8f) continue;
+            n.Normalize();
+            if (Vector3.Dot(n, origen - p0) < 0f) n = -n;
+            normal = n;
+            return true;
+        }
+        return false;
     }
 
     bool Punto(Vector3 origen, Vector3 dir, out Vector3 punto)

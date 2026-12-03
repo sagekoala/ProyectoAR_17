@@ -87,8 +87,12 @@ public class SurfaceProbe : MonoBehaviour
 
             string tipo;
             Color color;
-            if (normalSuave.y > 0.7f) { tipo = "Suelo/Mesa"; color = Color.green; }
-            else if (normalSuave.y < -0.7f) { tipo = "Techo"; color = Color.white; }
+            if (normalSuave.y > 0.7f)
+            {
+                if (p0.y < 0.2f) { tipo = "Suelo"; color = Color.green; }
+                else { tipo = "Mesa"; color = Color.yellow; }
+            }
+            else if (normalSuave.y < -0.5f) { tipo = "Techo"; color = Color.magenta; }
             else { tipo = "Pared"; color = Color.cyan; }
 
             puntoTexto.color = color;

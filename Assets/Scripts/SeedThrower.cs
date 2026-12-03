@@ -249,22 +249,24 @@ public class SeedThrower : MonoBehaviour
         bool hayProp = tipo != "?";
         if (hayProp)
         {
-            id = PropiedadesSuperficie.Id(tipo, n);
+            id = PropiedadesSuperficie.Id(tipo, n, punto);
             prop = PropiedadesSuperficie.Obtener(id);
         }
 
+        Vector3 nPlanta = tipo == "Pared" ? PropiedadesSuperficie.NormalPared(n) : n;
+
         if (hayProp && prop == Propiedad.Bonsai)
         {
-            Bonsai.Plantar(punto, n);
-            PropiedadesSuperficie.Aviso(punto, id + ": Bonsai", cam, n);
+            Bonsai.Plantar(punto, nPlanta);
+            PropiedadesSuperficie.Aviso(punto, id + ": Bonsai", cam, nPlanta);
             Debug.Log("[AR] planta: bonsai en " + id);
             Destroy(t.gameObject);
             return;
         }
         if (hayProp && prop == Propiedad.Enredadera)
         {
-            Enredadera.Plantar(punto, n);
-            PropiedadesSuperficie.Aviso(punto, id + ": Enredadera", cam, n);
+            Enredadera.Plantar(punto, nPlanta);
+            PropiedadesSuperficie.Aviso(punto, id + ": Enredadera", cam, nPlanta);
             Debug.Log("[AR] planta: enredadera en " + id);
             Destroy(t.gameObject);
             return;

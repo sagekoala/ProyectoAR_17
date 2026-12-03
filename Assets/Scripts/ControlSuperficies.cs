@@ -37,7 +37,7 @@ public class ControlSuperficies : MonoBehaviour
         if (!Mirar(cam, out Vector3 punto, out Vector3 n)) return;
 
         string tipo = PropiedadesSuperficie.TipoSegunNormal(n, punto);
-        string id = PropiedadesSuperficie.Id(tipo, n);
+        string id = PropiedadesSuperficie.Id(tipo, n, punto);
         var nueva = PropiedadesSuperficie.Ciclar(id);
         ultimo = Time.time;
 

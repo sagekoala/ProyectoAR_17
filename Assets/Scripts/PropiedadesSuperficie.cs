@@ -9,21 +9,61 @@ public enum Propiedad { Bonsai, Enredadera, Roca }
 // por hacia donde mira). La propiedad decide que pasa cuando una semilla cae ahi.
 public static class PropiedadesSuperficie
 {
-    const float ToleranciaPared = 20f; // grados para considerar que es la misma pared
+    const float ToleranciaGiro = 30f;      // grados para considerar que es la misma pared
+    const float ToleranciaPlano = 0.6f;    // metros de diferencia de plano
+    const float DistanciaAjuste = 0.8f;    // un impacto dudoso se asigna a la pared mas cercana si esta a menos de esto
+
+    class Pared
+    {
+        public Vector3 nh; // normal horizontal
+        public float d;    // distancia del plano: dot(nh, punto)
+    }
 
     static readonly Dictionary<string, Propiedad> mapa = new Dictionary<string, Propiedad>();
-    static readonly List<float> paredes = new List<float>();
+    static readonly List<Pared> paredes = new List<Pared>();
     static readonly Propiedad[] ordenParedes = { Propiedad.Bonsai, Propiedad.Enredadera, Propiedad.Roca };
 
-    public static string Id(string tipo, Vector3 normal)
+    // Normal horizontal de una pared (para orientar plantas y para identificarla).
+    public static Vector3 NormalPared(Vector3 normal)
+    {
+        var h = new Vector3(normal.x, 0f, normal.z);
+        return h.sqrMagnitude > 1e-6f ? h.normalized : normal.normalized;
+    }
+
+    // Una pared se identifica por su plano. Solo los impactos fiables (normal casi horizontal)
+    // crean paredes nuevas; los dudosos (cerca del suelo o el techo) se asignan a la mas cercana.
+    public static string Id(string tipo, Vector3 normal, Vector3 punto)
     {
         if (tipo != "Pared") return tipo;
 
-        float yaw = Mathf.Atan2(normal.x, normal.z) * Mathf.Rad2Deg;
-        for (int i = 0; i < paredes.Count; i++)
-            if (Mathf.Abs(Mathf.DeltaAngle(paredes[i], yaw)) < ToleranciaPared) return "Pared " + (i + 1);
+        var h = new Vector3(normal.x, 0f, normal.z);
+        bool fiable = h.magnitude > 0.9f;
+        Vector3 nh = h.sqrMagnitude > 1e-6f ? h.normalized : Vector3.forward;
+        float d = Vector3.Dot(nh, punto);
 
-        paredes.Add(yaw);
+        if (fiable)
+        {
+            for (int i = 0; i < paredes.Count; i++)
+            {
+                if (Vector3.Angle(paredes[i].nh, nh) < ToleranciaGiro &&
+                    Mathf.Abs(paredes[i].d - d) < ToleranciaPlano)
+                    return "Pared " + (i + 1);
+            }
+            paredes.Add(new Pared { nh = nh, d = d });
+            return "Pared " + paredes.Count;
+        }
+
+        // Dudoso: la pared cuyo plano pasa mas cerca del punto.
+        int mejor = -1;
+        float mejorDist = DistanciaAjuste;
+        for (int i = 0; i < paredes.Count; i++)
+        {
+            float dist = Mathf.Abs(Vector3.Dot(paredes[i].nh, punto) - paredes[i].d);
+            if (dist < mejorDist) { mejorDist = dist; mejor = i; }
+        }
+        if (mejor >= 0) return "Pared " + (mejor + 1);
+
+        paredes.Add(new Pared { nh = nh, d = d });
         return "Pared " + paredes.Count;
     }
 

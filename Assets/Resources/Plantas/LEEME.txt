@@ -1,0 +1,9 @@
+Modelos de planta que crecen donde cae una semilla (los carga Jardin.cs con Resources.LoadAll).
+
+  Suelo/  suelo y mesas (normal hacia arriba): flores, arbustos, setas...
+  Pared/  paredes: crecen HACIA FUERA de la pared (hiedra, hojas, setas de repisa...)
+  Techo/  techo: cuelgan hacia abajo
+
+Se puede soltar el .fbx tal cual o un prefab. El tamano y el pivote da igual: se escalan
+solos (lado mayor ~30 cm) y se apoyan por la base. Si una carpeta esta vacia se usa una
+planta hecha con primitivas. Lista de assets recomendados y creditos: docs/ASSETS.md

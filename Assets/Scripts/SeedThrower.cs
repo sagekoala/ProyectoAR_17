@@ -27,6 +27,10 @@ public class SeedThrower : MonoBehaviour
         public float edad;
     }
 
+    // true = modo depuracion anterior: la semilla se queda pegada con una etiqueta de su tipo
+    // en lugar de hacer crecer una planta. Se puede cambiar en el Inspector durante Play.
+    public bool soloEtiquetas;
+
     ARRaycastManager rayos;
     XRHandSubsystem manos;
     XROrigin origenXR;
@@ -158,7 +162,7 @@ public class SeedThrower : MonoBehaviour
                 rayos.Raycast(new Ray(prev, seg / largo), impactos, TrackableType.Depth) &&
                 impactos.Count > 0 && impactos[0].distance <= largo + 0.02f)
             {
-                Aterrizar(s.t, impactos[0].pose.position, cam);
+                Aterrizar(s.t, impactos[0].pose.position, s.vel, cam);
                 vuelo.RemoveAt(i);
             }
             else
@@ -168,13 +172,24 @@ public class SeedThrower : MonoBehaviour
         }
     }
 
-    void Aterrizar(Transform t, Vector3 punto, Camera cam)
+    void Aterrizar(Transform t, Vector3 punto, Vector3 vel, Camera cam)
     {
         t.position = punto;
 
+        Vector3 n = Vector3.zero;
+        bool hayNormal = cam != null && NormalDesde(cam, punto, out n);
+
+        if (!soloEtiquetas)
+        {
+            // Sin normal fiable se usa la direccion contraria a la de llegada de la semilla.
+            Jardin.Plantar(punto, hayNormal ? n : -vel);
+            Destroy(t.gameObject);
+            return;
+        }
+
         string tipo = "?";
         Color color = Color.yellow;
-        if (cam != null && NormalDesde(cam, punto, out Vector3 n))
+        if (hayNormal)
         {
             if (n.y > 0.7f) { tipo = "Suelo/Mesa"; color = Color.green; }
             else if (n.y < -0.7f) { tipo = "Techo"; color = Color.white; }

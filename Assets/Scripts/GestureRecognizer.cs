@@ -22,6 +22,8 @@ public class GestureRecognizer : MonoBehaviour
     public static event Action<Gesto, bool> GestoCambiado; // (gesto, esManoDerecha)
     public static Gesto Derecha { get; private set; }
     public static Gesto Izquierda { get; private set; }
+    public static Vector3 PuntaTijerasDer { get; private set; }
+    public static Vector3 PuntaTijerasIzq { get; private set; }
 
     const float TiempoEstable = 0.12f;
     const float UmbralPellizco = 0.03f;
@@ -111,6 +113,9 @@ public class GestureRecognizer : MonoBehaviour
         if (!Punto(mano, XRHandJointID.RingTip, out Vector3 rPunta)) return Gesto.Ninguno;
         if (!Punto(mano, XRHandJointID.LittleProximal, out Vector3 lBase)) return Gesto.Ninguno;
         if (!Punto(mano, XRHandJointID.LittleTip, out Vector3 lPunta)) return Gesto.Ninguno;
+
+        Vector3 puntaTijeras = (iPunta + mPunta) * 0.5f;
+        if (derecha) PuntaTijerasDer = puntaTijeras; else PuntaTijerasIzq = puntaTijeras;
 
         bool ei = Estirado(iBase, iPunta, muneca);
         bool em = Estirado(mBase, mPunta, muneca);

@@ -25,6 +25,7 @@ public class SeedThrower : MonoBehaviour
         public Transform t;
         public Vector3 vel;
         public float edad;
+        public Vector3 inicio;
     }
 
     ARRaycastManager rayos;
@@ -150,7 +151,7 @@ public class SeedThrower : MonoBehaviour
 
         lanzadas++;
         Debug.Log("[AR] semilla: LANZADA vel=" + vel.magnitude.ToString("0.0") + " m/s");
-        vuelo.Add(new Semilla { t = enMano, vel = vel, edad = 0f });
+        vuelo.Add(new Semilla { t = enMano, vel = vel, edad = 0f, inicio = enMano.position });
         enMano = null;
     }
 
@@ -169,14 +170,34 @@ public class SeedThrower : MonoBehaviour
             Vector3 prev = s.t.position;
             s.vel.y += Gravedad * dt;
             Vector3 next = prev + s.vel * dt;
-            Vector3 seg = next - prev;
-            float largo = seg.magnitude;
 
-            if (largo > 1e-5f && rayos != null &&
-                rayos.Raycast(new Ray(prev, seg / largo), impactos, TrackableType.Depth) &&
-                impactos.Count > 0 && impactos[0].distance <= largo + 0.02f)
+            // Colision: rayo desde la cabeza hacia la semilla. Si la semilla esta tan lejos como la
+            // superficie que se ve en esa direccion (o mas), ha chocado. Se ignora al principio
+            // para no chocar con la propia mano.
+            bool choco = false;
+            Vector3 puntoChoque = Vector3.zero;
+            bool lejosDeMano = Vector3.Distance(next, s.inicio) > 0.3f && s.edad > 0.1f;
+            if (cam != null && rayos != null && lejosDeMano)
             {
-                Aterrizar(s.t, impactos[0].pose.position, cam);
+                Vector3 cabeza = cam.transform.position;
+                Vector3 haciaSemilla = next - cabeza;
+                float dSemilla = haciaSemilla.magnitude;
+                if (dSemilla > 0.3f && Punto(cabeza, haciaSemilla / dSemilla, out Vector3 hit))
+                {
+                    float dSuperficie = Vector3.Distance(cabeza, hit);
+                    if (Time.frameCount % 15 == 0)
+                        Debug.Log("[AR] semilla: vuelo dSemilla=" + dSemilla.ToString("0.00") + " dSuperficie=" + dSuperficie.ToString("0.00"));
+                    if (dSemilla >= dSuperficie - 0.02f)
+                    {
+                        choco = true;
+                        puntoChoque = hit;
+                    }
+                }
+            }
+
+            if (choco)
+            {
+                Aterrizar(s.t, puntoChoque, cam);
                 vuelo.RemoveAt(i);
             }
             else

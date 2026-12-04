@@ -142,7 +142,7 @@ public class RoomScanner : MonoBehaviour
 
     // true: al reiniciar (puno 1.2 s) y cuando no hay sala guardada se usa la sala predefinida
     // (Resources/SalaPredefinida.json). false: se empieza a escanear desde cero.
-    const bool UsarSalaPredefinida = true;
+    const bool UsarSalaPredefinida = false; // prueba en la sala del examen: empezar sin sala cargada
 
     static void CargarSala()
     {

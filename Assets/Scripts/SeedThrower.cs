@@ -233,7 +233,7 @@ public class SeedThrower : MonoBehaviour
         {
             if (n.y > 0.7f)
             {
-                if (punto.y < 0.2f) { tipo = "Suelo"; color = Color.green; }
+                if (punto.y < PropiedadesSuperficie.AlturaSuelo + 0.2f) { tipo = "Suelo"; color = Color.green; }
                 else { tipo = "Mesa"; color = Color.yellow; }
             }
             else if (n.y < -0.5f) { tipo = "Techo"; color = Color.magenta; }

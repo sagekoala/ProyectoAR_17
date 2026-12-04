@@ -226,8 +226,35 @@ public class RoomScanner : MonoBehaviour
     // La sala guardada es un punto de partida: el escaneo en vivo la corrige pared a pared.
     // Una pared grande medida cerca de un limite guardado (a menos de 0.8 m) mueve ese limite.
     // Solo se descarta todo si la orientacion no coincide o si varias paredes grandes no encajan con ningun limite.
+    // Fraccion de celdas de pared vistas que encajan con alguna de las 4 paredes de la sala guardada.
+    // Con pocas celdas devuelve 1 (todavia no se puede juzgar).
+    static float EncajeConLoVisto()
+    {
+        int n = 0, ok = 0;
+        foreach (var c in ultimasVerticales)
+        {
+            if (c.n < 3) continue;
+            n++;
+            float al = Vector3.Dot(salaA, c.pos), be = Vector3.Dot(salaB, c.pos);
+            float da = Vector3.Dot(salaA, c.normal), db = Vector3.Dot(salaB, c.normal);
+            bool enA = al > salaALo - 0.5f && al < salaAHi + 0.5f;
+            bool enB = be > salaBLo - 0.5f && be < salaBHi + 0.5f;
+            bool encaja =
+                (enB && Mathf.Abs(al - salaALo) < 0.3f && da > 0.8f) || (enB && Mathf.Abs(al - salaAHi) < 0.3f && da < -0.8f) ||
+                (enA && Mathf.Abs(be - salaBLo) < 0.3f && db > 0.8f) || (enA && Mathf.Abs(be - salaBHi) < 0.3f && db < -0.8f);
+            if (encaja) ok++;
+        }
+        return n < 300 ? 1f : (float)ok / n;
+    }
+
     static bool AjustarGuardadoConEscaneo()
     {
+        float encaje = EncajeConLoVisto();
+        if (encaje < 0.3f)
+        {
+            Debug.Log("[AR] escaner: la sala guardada solo encaja con el " + (encaje * 100f).ToString("0") + "% de lo que se ve");
+            return true;
+        }
         int lejos = 0;
         var celdasMejor = new int[4];
         var posMejor = new float[4];

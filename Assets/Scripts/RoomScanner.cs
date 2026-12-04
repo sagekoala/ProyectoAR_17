@@ -162,6 +162,24 @@ public class RoomScanner : MonoBehaviour
     }
     static int cargadasEstimadas;
 
+    // Una pared grande medida en vivo que no encaja con la sala guardada (otra orientacion, o lejos de sus 4 limites).
+    static bool EscaneoContradice()
+    {
+        foreach (var w in Paredes)
+        {
+            if (w.celdas < 400) continue;
+            float da = Mathf.Abs(Vector3.Dot(w.normal, salaA));
+            float db = Mathf.Abs(Vector3.Dot(w.normal, salaB));
+            if (da < 0.95f && db < 0.95f) return true;
+            Vector3 pm = w.Punto((w.t0 + w.t1) * 0.5f, 0f);
+            bool enA = da > db;
+            float pos = Vector3.Dot(enA ? salaA : salaB, pm);
+            float lo = enA ? salaALo : salaBLo, hi = enA ? salaAHi : salaBHi;
+            if (Mathf.Abs(pos - lo) > 0.4f && Mathf.Abs(pos - hi) > 0.4f) return true;
+        }
+        return false;
+    }
+
     static void BorrarGuardado()
     {
         try { if (System.IO.File.Exists(RutaGuardado)) System.IO.File.Delete(RutaGuardado); } catch (Exception) { }
@@ -501,7 +519,17 @@ public class RoomScanner : MonoBehaviour
     {
         SalaValida = false;
         ParedesSala.Clear();
-        if (salaCargada) { ConstruirDesdeGuardado(); return; }
+        if (salaCargada)
+        {
+            if (!EscaneoContradice()) { ConstruirDesdeGuardado(); return; }
+            // Otra sala (o el origen del visor cambio): se descarta lo guardado y se usa el escaneo en vivo.
+            salaCargada = false;
+            salaA = Vector3.zero;
+            for (int i = 0; i < 4; i++) manual[i] = float.NaN;
+            guardadoSuelo = float.NaN; guardadoTecho = float.NaN;
+            ultimoGuardado = "";
+            Debug.Log("[AR] escaner: sala guardada descartada, no coincide con lo que se ve");
+        }
         if (Paredes.Count < 2) return;
 
         if (salaA == Vector3.zero)

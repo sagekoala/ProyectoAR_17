@@ -111,6 +111,17 @@ public class RoomScanner : MonoBehaviour
 
     void Awake() { CargarSala(); }
 
+    // Para el menu de mano: mostrar u ocultar la vista de la sala.
+    public bool VistaVisible { get { return visible; } }
+    public void AlternarVista()
+    {
+        visible = !visible;
+        if (raiz != null) raiz.SetActive(visible);
+        if (visible) sucio = true;
+        Debug.Log("[AR] escaner: vista " + (visible ? "visible" : "oculta") + " (menu)");
+    }
+
+
     // Guarda la sala (ejes, 4 limites, suelo, techo, paredes colocadas a mano) para no tener que volver a escanear.
     static void GuardarSala()
     {

@@ -24,6 +24,28 @@ public class Bonsai : MonoBehaviour
     readonly List<Hoja> hojas = new List<Hoja>();
     float nacio;
 
+    // Cambia el color de las hojas de todos los bonsais (estacion del menu de mano).
+    public static void AplicarEstacion()
+    {
+        todos.RemoveAll(b => b == null);
+        foreach (var b in todos)
+            foreach (var h in b.hojas)
+            {
+                if (h.t == null) continue;
+                var r = h.t.GetComponent<Renderer>();
+                if (r == null) continue;
+                var bloque = new MaterialPropertyBlock();
+                bloque.SetColor("_BaseColor", HandMenu.ColorHoja);
+                r.SetPropertyBlock(bloque);
+            }
+    }
+
+    public static void BorrarTodos()
+    {
+        foreach (var b in todos) if (b != null) Destroy(b.gameObject);
+        todos.Clear();
+    }
+
     public static Bonsai Plantar(Vector3 punto)
     {
         return Plantar(punto, Vector3.up);
@@ -72,7 +94,7 @@ public class Bonsai : MonoBehaviour
     {
         nacio = Time.time;
         Color madera = new Color(0.35f, 0.2f, 0.08f);
-        Color hoja = new Color(0.15f, 0.55f, 0.2f);
+        Color hoja = HandMenu.ColorHoja;
 
         Vector3 pos = Vector3.zero;
         Quaternion rot = Quaternion.identity;

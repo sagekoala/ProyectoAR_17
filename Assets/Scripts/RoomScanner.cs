@@ -82,7 +82,7 @@ public class RoomScanner : MonoBehaviour
     ARRaycastManager rayos;
     bool sucio;
     float proximoAjuste;
-    bool visible = false; // la sala se calcula siempre, pero no se dibuja hasta pedirlo (dorso izquierdo o menu)
+    bool visible = false; // la sala se calcula siempre, pero no se dibuja hasta pedirlo (dorso izquierdo)
     float dorsoDesde = -1f;
     float pelliscoDesde = -1f;
     XRHandSubsystem manos;
@@ -110,17 +110,6 @@ public class RoomScanner : MonoBehaviour
     }
 
     void Awake() { CargarSala(); }
-
-    // Para el menu de mano: mostrar u ocultar la vista de la sala.
-    public bool VistaVisible { get { return visible; } }
-    public void AlternarVista()
-    {
-        visible = !visible;
-        if (raiz != null) raiz.SetActive(visible);
-        if (visible) sucio = true;
-        Debug.Log("[AR] escaner: vista " + (visible ? "visible" : "oculta") + " (menu)");
-    }
-
 
     // Guarda la sala (ejes, 4 limites, suelo, techo, paredes colocadas a mano) para no tener que volver a escanear.
     static void GuardarSala()
@@ -156,7 +145,7 @@ public class RoomScanner : MonoBehaviour
     // (Resources/SalaPredefinida.json). false: se empieza a escanear desde cero.
     // true: la sala predefinida manda siempre: se carga al arrancar, no se guarda ni se corrige con el escaneo.
     const bool SalaFija = true;
-    const bool UsarSalaPredefinida = true; // prueba en la sala del examen: empezar sin sala cargada
+    const bool UsarSalaPredefinida = true;
 
     static void CargarSala()
     {

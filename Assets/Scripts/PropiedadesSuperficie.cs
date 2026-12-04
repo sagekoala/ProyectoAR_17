@@ -108,11 +108,6 @@ public static class PropiedadesSuperficie
         return p;
     }
 
-    public static void Reiniciar()
-    {
-        mapa.Clear();
-    }
-
     public static Propiedad Ciclar(string id)
     {
         var actual = Obtener(id);

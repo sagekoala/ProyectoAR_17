@@ -18,12 +18,6 @@ public class Enredadera : MonoBehaviour
     float nacio;
     int activas;
 
-    public static void BorrarTodas()
-    {
-        foreach (var e in todas) if (e != null) Destroy(e.gameObject);
-        todas.Clear();
-    }
-
     public static Enredadera Plantar(Vector3 punto, Vector3 normal)
     {
         todas.RemoveAll(e => e == null);
@@ -102,7 +96,7 @@ public class Enredadera : MonoBehaviour
         if (!matBuscado)
         {
             matBuscado = true;
-            baseMat = OcclusionSetup.MaterialPlantas();
+            baseMat = Resources.Load<Material>("SeedMat");
         }
 
         var r = go.GetComponent<Renderer>();

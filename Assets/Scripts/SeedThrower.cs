@@ -160,7 +160,7 @@ public class SeedThrower : MonoBehaviour
             float dt = histT[histT.Count - 1] - histT[0];
             if (dt > 0.01f) vel = (histP[histP.Count - 1] - histP[0]) / dt;
         }
-        vel = Vector3.ClampMagnitude(vel * 1.3f * HandMenu.FactorVelocidad, VelocidadMaxima * HandMenu.FactorVelocidad);
+        vel = Vector3.ClampMagnitude(vel * 1.3f, VelocidadMaxima);
 
         lanzadas++;
         Debug.Log("[AR] semilla: LANZADA vel=" + vel.magnitude.ToString("0.0") + " m/s");

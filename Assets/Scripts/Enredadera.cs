@@ -96,7 +96,7 @@ public class Enredadera : MonoBehaviour
         if (!matBuscado)
         {
             matBuscado = true;
-            baseMat = Resources.Load<Material>("SeedMat");
+            baseMat = OcclusionSetup.MaterialPlantas();
         }
 
         var r = go.GetComponent<Renderer>();

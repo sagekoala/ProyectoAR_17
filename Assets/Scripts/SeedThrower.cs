@@ -363,7 +363,7 @@ public class SeedThrower : MonoBehaviour
         if (!materialBuscado)
         {
             materialBuscado = true;
-            material = Resources.Load<Material>("SeedMat");
+            material = OcclusionSetup.MaterialPlantas();
             if (material == null) Debug.LogWarning("[AR] No se pudo cargar Resources/SeedMat, uso texto");
         }
 

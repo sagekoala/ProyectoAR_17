@@ -54,18 +54,26 @@ public class ScenePermissionRequester : MonoBehaviour
         var planos = FindAnyObjectByType<ARPlaneManager>();
         var cajas = FindAnyObjectByType<ARBoundingBoxManager>();
         var malla = FindAnyObjectByType<ARMeshManager>();
+        // La profundidad (rayos de las semillas y escaner de sala) tambien necesita el permiso: sin reiniciarla,
+        // tras dar el permiso por primera vez las semillas atraviesan las paredes hasta volver a abrir la app.
+        var oclusion = FindAnyObjectByType<AROcclusionManager>();
+        var rayos = FindAnyObjectByType<ARRaycastManager>();
 
         if (planos != null) planos.enabled = false;
         if (cajas != null) cajas.enabled = false;
         if (malla != null) malla.enabled = false;
+        if (oclusion != null) oclusion.enabled = false;
+        if (rayos != null) rayos.enabled = false;
 
         yield return null;
 
         if (planos != null) planos.enabled = true;
         if (cajas != null) cajas.enabled = true;
         if (malla != null) malla.enabled = true;
+        if (oclusion != null) oclusion.enabled = true;
+        if (rayos != null) rayos.enabled = true;
 
         Debug.Log("[AR] Managers reiniciados: planos=" + (planos != null) +
-                  " cajas=" + (cajas != null) + " malla=" + (malla != null));
+                  " cajas=" + (cajas != null) + " malla=" + (malla != null) + " profundidad=" + (oclusion != null));
     }
 }

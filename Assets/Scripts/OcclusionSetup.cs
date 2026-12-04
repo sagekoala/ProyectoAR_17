@@ -56,6 +56,9 @@ public class OcclusionSetup : MonoBehaviour
         if (manager.requestedOcclusionPreferenceMode != OcclusionPreferenceMode.PreferEnvironmentOcclusion)
             manager.requestedOcclusionPreferenceMode = OcclusionPreferenceMode.PreferEnvironmentOcclusion;
 
+        if (!manager.enabled) manager.enabled = true;
+        if (sombreado != null && !sombreado.enabled) sombreado.enabled = true;
+
         if (sombreado == null)
         {
             sombreado = manager.GetComponent<ARShaderOcclusion>();
@@ -72,6 +75,17 @@ public class OcclusionSetup : MonoBehaviour
             proximoLog = Time.unscaledTime + 10f;
             Debug.Log("[AR] oclusion: modo=" + manager.currentEnvironmentDepthMode + " pedido=" + manager.requestedEnvironmentDepthMode +
                       " subsistema=" + (manager.subsystem == null ? "null" : (manager.subsystem.running ? "corriendo" : "parado")));
+            string kw = "";
+            try
+            {
+                kw = " hard=" + Shader.IsKeywordEnabled("XR_HARD_OCCLUSION") + " soft=" + Shader.IsKeywordEnabled("XR_SOFT_OCCLUSION") +
+                     " lineal=" + Shader.IsKeywordEnabled("XR_LINEAR_DEPTH");
+            }
+            catch (Exception) { }
+            Debug.Log("[AR] oclusion: sombreado=" + (sombreado == null ? "null" : (sombreado.enabled ? "on" : "off")) +
+                      " manager=" + (manager.enabled ? "on" : "off") +
+                      " texProfundidad=" + (manager.environmentDepthTexture != null ? "si" : "no") +
+                      " globalTex=" + (Shader.GetGlobalTexture("_EnvironmentDepthTexture") != null ? "si" : "no") + kw);
         }
     }
 

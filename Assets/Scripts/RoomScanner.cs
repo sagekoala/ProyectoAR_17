@@ -162,20 +162,38 @@ public class RoomScanner : MonoBehaviour
     }
     static int cargadasEstimadas;
 
-    // Una pared grande medida en vivo que no encaja con la sala guardada (otra orientacion, o lejos de sus 4 limites).
-    static bool EscaneoContradice()
+    // La sala guardada es un punto de partida: el escaneo en vivo la corrige pared a pared.
+    // Una pared grande medida cerca de un limite guardado (a menos de 0.8 m) mueve ese limite.
+    // Solo se descarta todo si la orientacion no coincide o si varias paredes grandes no encajan con ningun limite.
+    static bool AjustarGuardadoConEscaneo()
     {
+        int lejos = 0;
+        var celdasMejor = new int[4];
+        var posMejor = new float[4];
         foreach (var w in Paredes)
         {
             if (w.celdas < 400) continue;
             float da = Mathf.Abs(Vector3.Dot(w.normal, salaA));
             float db = Mathf.Abs(Vector3.Dot(w.normal, salaB));
-            if (da < 0.95f && db < 0.95f) return true;
-            Vector3 pm = w.Punto((w.t0 + w.t1) * 0.5f, 0f);
+            if (da < 0.95f && db < 0.95f) return true; // otra orientacion: es otra sala
             bool enA = da > db;
-            float pos = Vector3.Dot(enA ? salaA : salaB, pm);
+            float pos = Vector3.Dot(enA ? salaA : salaB, w.Punto((w.t0 + w.t1) * 0.5f, 0f));
             float lo = enA ? salaALo : salaBLo, hi = enA ? salaAHi : salaBHi;
-            if (Mathf.Abs(pos - lo) > 0.4f && Mathf.Abs(pos - hi) > 0.4f) return true;
+            float dLo = Mathf.Abs(pos - lo), dHi = Mathf.Abs(pos - hi);
+            int idx = dLo <= dHi ? (enA ? 0 : 1) : (enA ? 2 : 3);
+            float dist = Mathf.Min(dLo, dHi);
+            if (dist > 0.8f) { lejos++; continue; }
+            if (dist > 0.15f && w.celdas > celdasMejor[idx]) { celdasMejor[idx] = w.celdas; posMejor[idx] = pos; }
+        }
+        if (lejos >= 2) return true;
+        for (int i = 0; i < 4; i++)
+        {
+            if (celdasMejor[i] == 0 || !float.IsNaN(manual[i])) continue; // lo colocado a mano no se toca
+            if (i == 0) salaALo = posMejor[i];
+            else if (i == 1) salaBLo = posMejor[i];
+            else if (i == 2) salaAHi = posMejor[i];
+            else salaBHi = posMejor[i];
+            Debug.Log("[AR] escaner: limite " + (i + 1) + " de la sala guardada ajustado a " + posMejor[i].ToString("0.00"));
         }
         return false;
     }
@@ -521,7 +539,7 @@ public class RoomScanner : MonoBehaviour
         ParedesSala.Clear();
         if (salaCargada)
         {
-            if (!EscaneoContradice()) { ConstruirDesdeGuardado(); return; }
+            if (!AjustarGuardadoConEscaneo()) { ConstruirDesdeGuardado(); return; }
             // Otra sala (o el origen del visor cambio): se descarta lo guardado y se usa el escaneo en vivo.
             salaCargada = false;
             salaA = Vector3.zero;

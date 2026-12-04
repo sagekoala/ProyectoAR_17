@@ -18,6 +18,7 @@ public class OcclusionSetup : MonoBehaviour
     ARShaderOcclusion sombreado;
     float proximo;
     float proximoLog;
+    int intentos;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
@@ -51,23 +52,27 @@ public class OcclusionSetup : MonoBehaviour
         if (manager == null) manager = FindAnyObjectByType<AROcclusionManager>();
         if (manager == null) return;
 
-        if (manager.requestedEnvironmentDepthMode != EnvironmentDepthMode.Medium)
-            manager.requestedEnvironmentDepthMode = EnvironmentDepthMode.Medium;
         if (manager.requestedOcclusionPreferenceMode != OcclusionPreferenceMode.PreferEnvironmentOcclusion)
             manager.requestedOcclusionPreferenceMode = OcclusionPreferenceMode.PreferEnvironmentOcclusion;
 
         if (!manager.enabled) manager.enabled = true;
         if (sombreado != null && !sombreado.enabled) sombreado.enabled = true;
 
-        // Escribe el modo directamente en el subsistema (el manager lo descarta si cree que no hay soporte).
+        // La profundidad no arranca: se prueban los modos uno a uno (y se reinicia el manager) hasta que el
+        // subsistema acepte uno. Se deja de intentar cuando el modo actual deja de ser Disabled.
         try
         {
             var sub = manager.subsystem;
-            if (sub != null && sub.requestedEnvironmentDepthMode != EnvironmentDepthMode.Medium)
+            if (sub != null && sub.currentEnvironmentDepthMode == EnvironmentDepthMode.Disabled && intentos < 9)
             {
-                sub.requestedEnvironmentDepthMode = EnvironmentDepthMode.Medium;
-                Debug.Log("[AR] oclusion: modo pedido directo al subsistema -> " + sub.requestedEnvironmentDepthMode +
-                          " actual=" + sub.currentEnvironmentDepthMode);
+                var modos = new[] { EnvironmentDepthMode.Fastest, EnvironmentDepthMode.Medium, EnvironmentDepthMode.Best };
+                var m = modos[intentos % 3];
+                manager.requestedEnvironmentDepthMode = m;
+                sub.requestedEnvironmentDepthMode = m;
+                if (intentos >= 3 && intentos % 3 == 0) { manager.enabled = false; manager.enabled = true; }
+                Debug.Log("[AR] oclusion: intento " + intentos + " modo " + m + " -> pedido=" + sub.requestedEnvironmentDepthMode +
+                          " actual=" + sub.currentEnvironmentDepthMode + " corriendo=" + sub.running);
+                intentos++;
             }
         }
         catch (Exception e) { Debug.Log("[AR] oclusion: subsistema no acepta modo: " + e.Message); }

@@ -59,6 +59,19 @@ public class OcclusionSetup : MonoBehaviour
         if (!manager.enabled) manager.enabled = true;
         if (sombreado != null && !sombreado.enabled) sombreado.enabled = true;
 
+        // Escribe el modo directamente en el subsistema (el manager lo descarta si cree que no hay soporte).
+        try
+        {
+            var sub = manager.subsystem;
+            if (sub != null && sub.requestedEnvironmentDepthMode != EnvironmentDepthMode.Medium)
+            {
+                sub.requestedEnvironmentDepthMode = EnvironmentDepthMode.Medium;
+                Debug.Log("[AR] oclusion: modo pedido directo al subsistema -> " + sub.requestedEnvironmentDepthMode +
+                          " actual=" + sub.currentEnvironmentDepthMode);
+            }
+        }
+        catch (Exception e) { Debug.Log("[AR] oclusion: subsistema no acepta modo: " + e.Message); }
+
         if (sombreado == null)
         {
             sombreado = manager.GetComponent<ARShaderOcclusion>();
@@ -75,6 +88,17 @@ public class OcclusionSetup : MonoBehaviour
             proximoLog = Time.unscaledTime + 10f;
             Debug.Log("[AR] oclusion: modo=" + manager.currentEnvironmentDepthMode + " pedido=" + manager.requestedEnvironmentDepthMode +
                       " subsistema=" + (manager.subsystem == null ? "null" : (manager.subsystem.running ? "corriendo" : "parado")));
+            try
+            {
+                var d = manager.descriptor;
+                string info = "";
+                if (d != null)
+                    foreach (var p in d.GetType().GetProperties())
+                        if (p.Name.IndexOf("Depth", StringComparison.OrdinalIgnoreCase) >= 0 || p.Name.IndexOf("Hand", StringComparison.OrdinalIgnoreCase) >= 0)
+                            info += " " + p.Name + "=" + p.GetValue(d);
+                Debug.Log("[AR] oclusion: descriptor" + (d == null ? " null" : info));
+            }
+            catch (Exception e) { Debug.Log("[AR] oclusion: descriptor error " + e.Message); }
             string kw = "";
             try
             {

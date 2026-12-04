@@ -7,12 +7,12 @@ using UnityEngine.XR.ARSubsystems;
 
 // Escaner de sala propio, sin el modelo de escena de Meta.
 // Mientras juegas, lanza rayos contra la profundidad del entorno hacia donde miras y guarda
-// los impactos (con su normal) en celdas de 6 cm. Cada segundo ajusta la sala:
+// los impactos (con su normal) en celdas de 8 cm. Cada segundo ajusta la sala:
 //   - suelo y techo (altura)
 //   - paredes (un plano por pared: direccion, distancia, extension)
 // Y la dibuja como depuracion: planos transparentes + nube de puntos por tipo.
 //   Verde = suelo, amarillo = superficie horizontal alta (mesas), magenta = techo, cian = pared.
-// Mano izquierda: dorso hacia la cara = mostrar/ocultar. Puno izquierdo 1.2 s = borrar el escaneo.
+// Mano izquierda: dorso hacia la cara 0.7 s = mostrar/ocultar. Puno izquierdo 1.2 s = borrar el escaneo.
 // Se crea solo al cargar la escena.
 public class RoomScanner : MonoBehaviour
 {
@@ -33,8 +33,8 @@ public class RoomScanner : MonoBehaviour
 
     struct Celda { public Vector3 pos; public Vector3 normal; public int n; }
 
-    const float Lado = 0.06f;
-    const int MaxCeldas = 25000;
+    const float Lado = 0.08f;
+    const int MaxCeldas = 45000;
     const float DistMin = 0.5f;
     const float DistMax = 8f;
     const float AnguloMuestra = 4f;
@@ -57,7 +57,7 @@ public class RoomScanner : MonoBehaviour
     bool sucio;
     float proximoAjuste;
     bool visible = true;
-    float ultimoToggle;
+    float dorsoDesde = -1f;
     float punoDesde = -1f;
     int muestras;
 
@@ -69,6 +69,8 @@ public class RoomScanner : MonoBehaviour
     readonly MeshRenderer[] nubeRend = new MeshRenderer[4];
     TextMeshPro hud;
     string resumen = "";
+    string ultimaFirma = "";
+    float ultimoLog;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
@@ -78,17 +80,22 @@ public class RoomScanner : MonoBehaviour
         go.AddComponent<RoomScanner>();
     }
 
-    void OnEnable() { GestureRecognizer.GestoCambiado += AlGesto; }
-    void OnDisable() { GestureRecognizer.GestoCambiado -= AlGesto; }
-
-    void AlGesto(Gesto g, bool derecha)
+    // Dorso de la mano izquierda mantenido 0.7 s = mostrar/ocultar (una vez hasta soltar).
+    void ComprobarDorso()
     {
-        if (derecha || g != Gesto.Dorso) return;
-        if (Time.unscaledTime - ultimoToggle < 0.8f) return;
-        ultimoToggle = Time.unscaledTime;
-        visible = !visible;
-        if (raiz != null) raiz.SetActive(visible);
-        Debug.Log("[AR] escaner: vista " + (visible ? "visible" : "oculta"));
+        if (GestureRecognizer.Izquierda == Gesto.Dorso)
+        {
+            if (dorsoDesde < 0f) dorsoDesde = Time.unscaledTime;
+            else if (Time.unscaledTime - dorsoDesde > 0.7f)
+            {
+                visible = !visible;
+                if (raiz != null) raiz.SetActive(visible);
+                if (visible) sucio = true;
+                Debug.Log("[AR] escaner: vista " + (visible ? "visible" : "oculta"));
+                dorsoDesde = float.MaxValue;
+            }
+        }
+        else dorsoDesde = -1f;
     }
 
     void Update()
@@ -97,6 +104,8 @@ public class RoomScanner : MonoBehaviour
         if (rayos == null) rayos = FindAnyObjectByType<ARRaycastManager>();
         var cam = Camera.main;
         if (rayos == null || cam == null || rayos.subsystem == null || !rayos.subsystem.running) return;
+
+        ComprobarDorso();
 
         // Puno izquierdo mantenido = borrar.
         if (GestureRecognizer.Izquierda == Gesto.Puno)
@@ -265,21 +274,88 @@ public class RoomScanner : MonoBehaviour
         SueloY = BuscarAltura(arriba, true, -5f, camY - 0.8f, out float s) ? s : float.NaN;
         TechoY = BuscarAltura(abajo, false, camY + 0.3f, 10f, out float t) ? t : float.NaN;
 
-        Paredes.Clear();
-        AjustarParedes(verticales);
+        var nuevas = new List<Pared>();
+        AjustarParedes(verticales, nuevas);
+        FusionarParalelas(nuevas);
+        Reconciliar(nuevas);
 
         resumen = "Escaneo: " + celdas.Count + " celdas | suelo " + (float.IsNaN(SueloY) ? "?" : SueloY.ToString("0.00")) +
                   " techo " + (float.IsNaN(TechoY) ? "?" : TechoY.ToString("0.00")) + " | paredes " + Paredes.Count;
-        Debug.Log("[AR] escaner: " + resumen + " muestras=" + muestras);
-        for (int i = 0; i < Paredes.Count; i++)
+
+        // Solo se escribe en el log cuando cambia la sala (o cada 15 s) para no llenarlo.
+        string firma = (float.IsNaN(SueloY) ? "?" : SueloY.ToString("0.0")) + "/" + (float.IsNaN(TechoY) ? "?" : TechoY.ToString("0.0"));
+        foreach (var p in Paredes)
+            firma += "|" + Mathf.RoundToInt(Mathf.Atan2(p.normal.z, p.normal.x) * Mathf.Rad2Deg / 10f) + "," + p.d.ToString("0.0") + "," +
+                     Mathf.RoundToInt(p.t0) + "," + Mathf.RoundToInt(p.t1);
+        if (firma != ultimaFirma || Time.unscaledTime - ultimoLog > 15f)
         {
-            var p = Paredes[i];
-            Debug.Log("[AR] escaner: pared " + (i + 1) + " n=(" + p.normal.x.ToString("0.00") + "," + p.normal.z.ToString("0.00") + ") d=" +
-                      p.d.ToString("0.00") + " t=" + p.t0.ToString("0.0") + ".." + p.t1.ToString("0.0") + " celdas=" + p.celdas);
+            ultimaFirma = firma;
+            ultimoLog = Time.unscaledTime;
+            Debug.Log("[AR] escaner: " + resumen + " muestras=" + muestras);
+            for (int i = 0; i < Paredes.Count; i++)
+            {
+                var p = Paredes[i];
+                Debug.Log("[AR] escaner: pared " + (i + 1) + " n=(" + p.normal.x.ToString("0.00") + "," + p.normal.z.ToString("0.00") + ") d=" +
+                          p.d.ToString("0.00") + " t=" + p.t0.ToString("0.0") + ".." + p.t1.ToString("0.0") + " celdas=" + p.celdas);
+            }
         }
     }
 
-    void AjustarParedes(List<Celda> verticales)
+    // Une paredes casi paralelas y a menos de 35 cm (un hueco o un mueble pegado parte una pared en dos).
+    static void FusionarParalelas(List<Pared> lista)
+    {
+        bool cambio = true;
+        while (cambio)
+        {
+            cambio = false;
+            for (int i = 0; i < lista.Count && !cambio; i++)
+            {
+                for (int j = i + 1; j < lista.Count; j++)
+                {
+                    var a = lista[i];
+                    var b = lista[j];
+                    if (Vector3.Angle(a.normal, b.normal) > 12f) continue;
+                    if (Mathf.Abs(Vector3.Dot(a.normal, b.Punto(0f, 0f)) - a.d) > 0.35f) continue;
+                    if (b.celdas > a.celdas) { var tmp = a; a = b; b = tmp; }
+                    var menor = ReferenceEquals(a, lista[i]) ? lista[j] : lista[i];
+                    float tb0 = Vector3.Dot(a.tangente, menor.Punto(menor.t0, 0f));
+                    float tb1 = Vector3.Dot(a.tangente, menor.Punto(menor.t1, 0f));
+                    a.t0 = Mathf.Min(a.t0, Mathf.Min(tb0, tb1));
+                    a.t1 = Mathf.Max(a.t1, Mathf.Max(tb0, tb1));
+                    a.y0 = Mathf.Min(a.y0, menor.y0);
+                    a.y1 = Mathf.Max(a.y1, menor.y1);
+                    a.celdas += menor.celdas;
+                    lista.Remove(menor);
+                    cambio = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Las paredes conservan su numero entre ajustes: cada pared nueva se empareja con la vieja
+    // que mira igual y esta en el mismo plano; las que no se emparejan se anaden al final.
+    static void Reconciliar(List<Pared> nuevas)
+    {
+        var usada = new bool[nuevas.Count];
+        for (int i = 0; i < Paredes.Count; i++)
+        {
+            var vieja = Paredes[i];
+            int mejor = -1;
+            float mejorD = 0.4f;
+            for (int j = 0; j < nuevas.Count; j++)
+            {
+                if (usada[j]) continue;
+                if (Vector3.Angle(vieja.normal, nuevas[j].normal) > 15f) continue;
+                float dd = Mathf.Abs(Vector3.Dot(vieja.normal, nuevas[j].Punto(0f, 0f)) - vieja.d);
+                if (dd < mejorD) { mejorD = dd; mejor = j; }
+            }
+            if (mejor >= 0) { Paredes[i] = nuevas[mejor]; usada[mejor] = true; }
+        }
+        for (int j = 0; j < nuevas.Count; j++) if (!usada[j]) Paredes.Add(nuevas[j]);
+    }
+
+    void AjustarParedes(List<Celda> verticales, List<Pared> salida)
     {
         int n = verticales.Count;
         if (n < MinPared) return;
@@ -381,7 +457,7 @@ public class RoomScanner : MonoBehaviour
                     y1 = float.IsNaN(TechoY) ? Percentil(ys, 0.97f) : TechoY,
                     celdas = miembros.Count,
                 };
-                if (p.t1 - p.t0 > 0.3f) Paredes.Add(p);
+                if (p.t1 - p.t0 > 0.3f) salida.Add(p);
             }
             // Lo que quede de esa direccion no forma pared: se descarta para no repetirlo.
             foreach (int i in grupo) usado[i] = true;

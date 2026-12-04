@@ -249,7 +249,7 @@ public class SeedThrower : MonoBehaviour
             detalle += " (ajustada a la pared de la sala)";
         }
 
-        Debug.Log("[AR] semilla: ATERRIZO en " + tipo + " " + detalle + " camY=" + (cam != null ? cam.transform.position.y.ToString("0.00") : "?"));
+        Debug.Log("[AR] semilla: ATERRIZO en " + tipo + " " + detalle + " dCab=" + (cam != null ? Vector3.Distance(cam.transform.position, punto).ToString("0.00") : "?") + " camY=" + (cam != null ? cam.transform.position.y.ToString("0.00") : "?"));
 
         // Resultado segun la propiedad de la superficie (ver PropiedadesSuperficie).
         string id = tipo;

@@ -164,7 +164,7 @@ public class RoomScanner : MonoBehaviour
 
     // Si una semilla choca contra (o cerca de, o por detras de) una pared de la sala, la coloca justo en el plano
     // de esa pared. Arregla las plantas "en el aire": el cristal no se mide y la profundidad lejana tiene ruido.
-    // Detras de una pared medida no se toca (la profundidad manda); detras de una estimada o colocada a mano si.
+    // Detras o delante (hasta 1.5 m) de una pared estimada o colocada a mano tambien se corrige; en una medida manda la profundidad.
     public static bool AjustarAParedSala(Vector3 cabeza, ref Vector3 punto, ref Vector3 normal)
     {
         if (!SalaValida) return false;
@@ -190,10 +190,15 @@ public class RoomScanner : MonoBehaviour
         if (mejor == null) return false;
 
         bool pareceTecho = normal.y > 0.7f || normal.y < -0.5f; // una mesa delante de la pared no se mueve a la pared
+        bool sinMedir = mejor.estimada || mejor.colocada; // pared que el sensor no ve bien (cristal) o colocada a mano
         bool cerca = !pareceTecho && Mathf.Abs(dProf - mejorT) < 0.4f;
-        bool detras = (mejor.estimada || mejor.colocada) && dProf > mejorT + 0.4f;
-        if (!cerca && !detras) return false;
+        bool detras = sinMedir && dProf > mejorT + 0.4f;
+        // Delante: el sensor da puntos falsos a medio camino delante del cristal. Hasta 1.5 m antes de esa pared se corrigen.
+        bool delante = sinMedir && !pareceTecho && dProf < mejorT - 0.4f && dProf > mejorT - 1.5f;
+        if (!cerca && !detras && !delante) return false;
 
+        Debug.Log("[AR] semilla: ajustada a pared " + (ParedesSala.IndexOf(mejor) + 1) + " (" + (cerca ? "cerca" : detras ? "detras" : "delante") +
+                  ") dProf=" + dProf.ToString("0.00") + " dPared=" + mejorT.ToString("0.00") + (mejor.colocada ? " a mano" : mejor.estimada ? " estimada" : " medida"));
         punto = cabeza + dir * mejorT;
         normal = mejor.normal;
         return true;

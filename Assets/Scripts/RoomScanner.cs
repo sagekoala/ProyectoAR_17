@@ -140,12 +140,31 @@ public class RoomScanner : MonoBehaviour
         catch (Exception e) { Debug.Log("[AR] escaner: no se pudo guardar la sala: " + e.Message); }
     }
 
+    // true: al reiniciar (puno 1.2 s) y cuando no hay sala guardada se usa la sala predefinida
+    // (Resources/SalaPredefinida.json). false: se empieza a escanear desde cero.
+    const bool UsarSalaPredefinida = true;
+
     static void CargarSala()
+    {
+        string json = null;
+        string origen = "disco";
+        try { if (System.IO.File.Exists(RutaGuardado)) json = System.IO.File.ReadAllText(RutaGuardado); }
+        catch (Exception e) { Debug.Log("[AR] escaner: no se pudo leer la sala guardada: " + e.Message); }
+        if (json == null && UsarSalaPredefinida) { json = TextoPredefinida(); origen = "predefinida"; }
+        if (json != null) AplicarGuardado(json, origen);
+    }
+
+    static string TextoPredefinida()
+    {
+        var ta = Resources.Load<TextAsset>("SalaPredefinida");
+        return ta != null ? ta.text : null;
+    }
+
+    static void AplicarGuardado(string json, string origen)
     {
         try
         {
-            if (!System.IO.File.Exists(RutaGuardado)) return;
-            var g = JsonUtility.FromJson<Guardado>(System.IO.File.ReadAllText(RutaGuardado));
+            var g = JsonUtility.FromJson<Guardado>(json);
             if (g == null || g.manual == null || g.manual.Length != 4) return;
             salaA = new Vector3(g.ax, 0f, g.az).normalized;
             if (salaA == Vector3.zero) return;
@@ -156,7 +175,7 @@ public class RoomScanner : MonoBehaviour
             for (int i = 0; i < 4; i++) manual[i] = g.manual[i] >= SinManual * 0.5f ? float.NaN : g.manual[i];
             cargadasEstimadas = g.estimadas;
             salaCargada = true;
-            Debug.Log("[AR] escaner: sala cargada del disco (" + (g.aHi - g.aLo).ToString("0.0") + " x " + (g.bHi - g.bLo).ToString("0.0") + " m)");
+            Debug.Log("[AR] escaner: sala cargada (" + origen + ") " + (g.aHi - g.aLo).ToString("0.0") + " x " + (g.bHi - g.bLo).ToString("0.0") + " m");
         }
         catch (Exception e) { Debug.Log("[AR] escaner: no se pudo cargar la sala: " + e.Message); salaCargada = false; }
     }
@@ -368,6 +387,7 @@ public class RoomScanner : MonoBehaviour
         resumen = "";
         sucio = true;
         proximoAjuste = 0f;
+        if (UsarSalaPredefinida) { var pre = TextoPredefinida(); if (pre != null) AplicarGuardado(pre, "predefinida (reinicio)"); }
         Debug.Log("[AR] escaner: reiniciado");
     }
 

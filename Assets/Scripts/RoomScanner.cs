@@ -43,6 +43,7 @@ public class RoomScanner : MonoBehaviour
     static readonly float[] manual = { float.NaN, float.NaN, float.NaN, float.NaN };
 
     struct Celda { public Vector3 pos; public Vector3 normal; public int n; }
+    static List<Celda> ultimasVerticales = new List<Celda>();
 
     const float Lado = 0.08f;
     const int MaxCeldas = 45000;
@@ -339,6 +340,7 @@ public class RoomScanner : MonoBehaviour
         TechoY = BuscarAltura(abajo, false, camY + 0.3f, 10f, out float t) ? t : float.NaN;
 
         var nuevas = new List<Pared>();
+        ultimasVerticales = verticales;
         AjustarParedes(verticales, nuevas);
         FusionarParalelas(nuevas);
         Reconciliar(nuevas);
@@ -380,6 +382,39 @@ public class RoomScanner : MonoBehaviour
         }
     }
 
+    // Ajusta los ejes de la sala a la orientacion dominante de TODAS las celdas verticales
+    // (media circular con periodo de 90 grados, ponderada por muestras). Asi la sala no queda girada
+    // por una primera pared mal medida. Conserva el mismo eje A (no cambia la numeracion).
+    void RefinarEjes()
+    {
+        for (int i = 0; i < 4; i++) if (!float.IsNaN(manual[i])) return; // con paredes a mano, los ejes ya no se mueven
+        double sc = 0, ss = 0, peso = 0;
+        foreach (var c in ultimasVerticales)
+        {
+            float h = Mathf.Sqrt(c.normal.x * c.normal.x + c.normal.z * c.normal.z);
+            if (h < 0.5f) continue;
+            float ang = Mathf.Atan2(c.normal.z, c.normal.x);
+            sc += c.n * Math.Cos(4.0 * ang);
+            ss += c.n * Math.Sin(4.0 * ang);
+            peso += c.n;
+        }
+        if (peso < 50) return;
+        double m = Math.Atan2(ss, sc) / 4.0; // orientacion dominante, modulo 90 grados
+        if (Math.Sqrt(sc * sc + ss * ss) / peso < 0.3) return; // sin orientacion clara
+        Vector3 mejor = salaA;
+        float mejorDot = -2f;
+        for (int k = 0; k < 4; k++)
+        {
+            double ang = m + k * Math.PI * 0.5;
+            Vector3 cand = new Vector3((float)Math.Cos(ang), 0f, (float)Math.Sin(ang));
+            float d = Vector3.Dot(cand, salaA);
+            if (d > mejorDot) { mejorDot = d; mejor = cand; }
+        }
+        if (mejorDot < 0.5f) return; // no saltar a otro eje
+        salaA = mejor.normalized;
+        salaB = new Vector3(salaA.z, 0f, -salaA.x);
+    }
+
     // Convierte los planos medidos en una sala rectangular completa de 4 paredes.
     // Los ejes se fijan con la primera pared grande y no cambian (los numeros de pared se mantienen).
     // Si una pared no se ha podido medir (cristal, puerta), se estima en el extremo de las paredes perpendiculares.
@@ -400,6 +435,7 @@ public class RoomScanner : MonoBehaviour
             salaA = a0;
             salaB = new Vector3(a0.z, 0f, -a0.x);
         }
+        RefinarEjes();
         Vector3 a = salaA;
         Vector3 b = salaB;
 

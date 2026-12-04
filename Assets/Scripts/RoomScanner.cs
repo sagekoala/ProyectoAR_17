@@ -4,6 +4,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
+using UnityEngine.XR.Hands;
+using Unity.XR.CoreUtils;
 
 // Escaner de sala propio, sin el modelo de escena de Meta.
 // Mientras juegas, lanza rayos contra la profundidad del entorno hacia donde miras y guarda
@@ -12,7 +14,7 @@ using UnityEngine.XR.ARSubsystems;
 //   - paredes (un plano por pared: direccion, distancia, extension)
 // Y la dibuja como depuracion: planos transparentes + nube de puntos por tipo.
 //   Verde = suelo, amarillo = superficie horizontal alta (mesas), magenta = techo, cian = pared medida, naranja = pared estimada.
-// Mano izquierda: dorso hacia la cara 0.7 s = mostrar/ocultar. Puno izquierdo 1.2 s = borrar el escaneo.
+// Mano izquierda: dorso hacia la cara 0.7 s = mostrar/ocultar. Pellizco izquierdo 1 s tocando una pared = colocarla ahi. Puno izquierdo 1.2 s = borrar el escaneo.
 // Se crea solo al cargar la escena.
 public class RoomScanner : MonoBehaviour
 {
@@ -24,6 +26,7 @@ public class RoomScanner : MonoBehaviour
         public float t0, t1;     // extension a lo largo de la tangente
         public float y0, y1;     // extension vertical
         public int celdas;
+        public bool colocada;    // pared colocada a mano con la mano izquierda
         public bool estimada;    // pared que no se pudo medir (p. ej. cristal): se deduce de la sala
         public Vector3 Punto(float t, float y) { return normal * d + tangente * t + Vector3.up * y; }
     }
@@ -36,6 +39,8 @@ public class RoomScanner : MonoBehaviour
     static Vector3 salaA = Vector3.zero;   // eje fijo de la sala (normal de la primera pared grande)
     static Vector3 salaB;
     static float salaALo, salaAHi, salaBLo, salaBHi;
+    // Paredes colocadas a mano: 0 = alfa min, 1 = beta min, 2 = alfa max, 3 = beta max (NaN = sin colocar).
+    static readonly float[] manual = { float.NaN, float.NaN, float.NaN, float.NaN };
 
     struct Celda { public Vector3 pos; public Vector3 normal; public int n; }
 
@@ -64,6 +69,9 @@ public class RoomScanner : MonoBehaviour
     float proximoAjuste;
     bool visible = true;
     float dorsoDesde = -1f;
+    float pelliscoDesde = -1f;
+    XRHandSubsystem manos;
+    XROrigin origenXR;
     float punoDesde = -1f;
     int muestras;
 
@@ -112,6 +120,7 @@ public class RoomScanner : MonoBehaviour
         if (rayos == null || cam == null || rayos.subsystem == null || !rayos.subsystem.running) return;
 
         ComprobarDorso();
+        ComprobarPellizco(cam);
 
         // Puno izquierdo mantenido = borrar.
         if (GestureRecognizer.Izquierda == Gesto.Puno)
@@ -145,6 +154,51 @@ public class RoomScanner : MonoBehaviour
         if (visible) EtiquetasHaciaCamara(cam);
     }
 
+    // Pellizco izquierdo mantenido 1 s con la mano tocando una pared = esa pared pasa por ese punto.
+    // Sirve para las paredes que el sensor no puede medir (cristal).
+    void ComprobarPellizco(Camera cam)
+    {
+        if (GestureRecognizer.Izquierda != Gesto.Pellizco) { pelliscoDesde = -1f; return; }
+        if (pelliscoDesde < 0f) { pelliscoDesde = Time.unscaledTime; return; }
+        if (pelliscoDesde == float.MaxValue || Time.unscaledTime - pelliscoDesde < 1f) return;
+        pelliscoDesde = float.MaxValue;
+        if (!SalaValida || !PuntoMano(out Vector3 p)) return;
+
+        float al = Vector3.Dot(salaA, p);
+        float be = Vector3.Dot(salaB, p);
+        float[] dist = { Mathf.Abs(al - salaALo), Mathf.Abs(be - salaBLo), Mathf.Abs(al - salaAHi), Mathf.Abs(be - salaBHi) };
+        int mejor = 0;
+        for (int i = 1; i < 4; i++) if (dist[i] < dist[mejor]) mejor = i;
+        if (dist[mejor] > 2f) return;
+
+        manual[mejor] = mejor % 2 == 0 ? al : be;
+        sucio = true;
+        proximoAjuste = 0f;
+        Debug.Log("[AR] escaner: pared " + (mejor + 1) + " colocada a mano en " + manual[mejor].ToString("0.00"));
+        PropiedadesSuperficie.Aviso(p, "Pared " + (mejor + 1) + " colocada aqui", cam, ParedesSala.Count > mejor ? ParedesSala[mejor].normal : Vector3.up);
+    }
+
+    // Punto medio entre pulgar e indice de la mano izquierda.
+    bool PuntoMano(out Vector3 punto)
+    {
+        punto = Vector3.zero;
+        if (manos == null)
+        {
+            var lista = new List<XRHandSubsystem>();
+            SubsystemManager.GetSubsystems(lista);
+            if (lista.Count > 0) manos = lista[0];
+        }
+        if (manos == null || !manos.running) return false;
+        if (origenXR == null) origenXR = FindAnyObjectByType<XROrigin>();
+        if (origenXR == null) return false;
+        var mano = manos.leftHand;
+        if (!mano.isTracked) return false;
+        if (!mano.GetJoint(XRHandJointID.IndexTip).TryGetPose(out Pose indice)) return false;
+        if (!mano.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out Pose pulgar)) return false;
+        punto = origenXR.transform.TransformPoint((indice.position + pulgar.position) * 0.5f);
+        return true;
+    }
+
     void Reiniciar()
     {
         celdas.Clear();
@@ -152,6 +206,7 @@ public class RoomScanner : MonoBehaviour
         ParedesSala.Clear();
         SalaValida = false;
         salaA = Vector3.zero;
+        for (int i = 0; i < 4; i++) manual[i] = float.NaN;
         SueloY = float.NaN;
         TechoY = float.NaN;
         muestras = 0;
@@ -390,6 +445,10 @@ public class RoomScanner : MonoBehaviour
         float aHi = eAMax ? Max(extA) + 0.05f : Vector3.Dot(a, aMaxW.Punto((aMaxW.t0 + aMaxW.t1) * 0.5f, 0f));
         float bLo = eBMin ? Min(extB) - 0.05f : Vector3.Dot(b, bMinW.Punto((bMinW.t0 + bMinW.t1) * 0.5f, 0f));
         float bHi = eBMax ? Max(extB) + 0.05f : Vector3.Dot(b, bMaxW.Punto((bMaxW.t0 + bMaxW.t1) * 0.5f, 0f));
+        if (!float.IsNaN(manual[0])) aLo = manual[0];
+        if (!float.IsNaN(manual[1])) bLo = manual[1];
+        if (!float.IsNaN(manual[2])) aHi = manual[2];
+        if (!float.IsNaN(manual[3])) bHi = manual[3];
         if (aHi - aLo < 1f || bHi - bLo < 1f) return;
 
         float y0 = SueloY, y1 = TechoY;
@@ -403,10 +462,10 @@ public class RoomScanner : MonoBehaviour
 
         salaALo = aLo; salaAHi = aHi; salaBLo = bLo; salaBHi = bHi;
 
-        ParedesSala.Add(new Pared { normal = a, tangente = b, d = aLo, t0 = bLo, t1 = bHi, y0 = y0, y1 = y1, estimada = eAMin, celdas = aMinW != null ? aMinW.celdas : 0 });
-        ParedesSala.Add(new Pared { normal = b, tangente = -a, d = bLo, t0 = -aHi, t1 = -aLo, y0 = y0, y1 = y1, estimada = eBMin, celdas = bMinW != null ? bMinW.celdas : 0 });
-        ParedesSala.Add(new Pared { normal = -a, tangente = -b, d = -aHi, t0 = -bHi, t1 = -bLo, y0 = y0, y1 = y1, estimada = eAMax, celdas = aMaxW != null ? aMaxW.celdas : 0 });
-        ParedesSala.Add(new Pared { normal = -b, tangente = a, d = -bHi, t0 = aLo, t1 = aHi, y0 = y0, y1 = y1, estimada = eBMax, celdas = bMaxW != null ? bMaxW.celdas : 0 });
+        ParedesSala.Add(new Pared { normal = a, tangente = b, d = aLo, t0 = bLo, t1 = bHi, y0 = y0, y1 = y1, estimada = eAMin && float.IsNaN(manual[0]), colocada = !float.IsNaN(manual[0]), celdas = aMinW != null ? aMinW.celdas : 0 });
+        ParedesSala.Add(new Pared { normal = b, tangente = -a, d = bLo, t0 = -aHi, t1 = -aLo, y0 = y0, y1 = y1, estimada = eBMin && float.IsNaN(manual[1]), colocada = !float.IsNaN(manual[1]), celdas = bMinW != null ? bMinW.celdas : 0 });
+        ParedesSala.Add(new Pared { normal = -a, tangente = -b, d = -aHi, t0 = -bHi, t1 = -bLo, y0 = y0, y1 = y1, estimada = eAMax && float.IsNaN(manual[2]), colocada = !float.IsNaN(manual[2]), celdas = aMaxW != null ? aMaxW.celdas : 0 });
+        ParedesSala.Add(new Pared { normal = -b, tangente = a, d = -bHi, t0 = aLo, t1 = aHi, y0 = y0, y1 = y1, estimada = eBMax && float.IsNaN(manual[3]), colocada = !float.IsNaN(manual[3]), celdas = bMaxW != null ? bMaxW.celdas : 0 });
         SalaValida = true;
     }
 
@@ -665,9 +724,9 @@ public class RoomScanner : MonoBehaviour
         {
             var p = lista[i];
             PlanoQuad(plano++, p.Punto(p.t0, p.y0), p.Punto(p.t1, p.y0), p.Punto(p.t1, p.y1), p.Punto(p.t0, p.y1),
-                      p.estimada ? new Color(1f, 0.6f, 0.1f) : colorNube[3]);
+                      p.colocada ? new Color(1f, 1f, 1f) : p.estimada ? new Color(1f, 0.6f, 0.1f) : colorNube[3]);
             var et = Etiqueta(etiqueta++);
-            et.text = "Pared " + (i + 1) + (p.estimada ? " (estimada)" : "") + "  " + (p.t1 - p.t0).ToString("0.0") + " m";
+            et.text = "Pared " + (i + 1) + (p.colocada ? " (manual)" : p.estimada ? " (estimada)" : "") + "  " + (p.t1 - p.t0).ToString("0.0") + " m";
             et.transform.position = p.Punto((p.t0 + p.t1) * 0.5f, (p.y0 + p.y1) * 0.5f) + p.normal * 0.05f;
         }
 

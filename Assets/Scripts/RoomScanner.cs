@@ -162,6 +162,43 @@ public class RoomScanner : MonoBehaviour
     }
     static int cargadasEstimadas;
 
+    // Si una semilla choca contra (o cerca de, o por detras de) una pared de la sala, la coloca justo en el plano
+    // de esa pared. Arregla las plantas "en el aire": el cristal no se mide y la profundidad lejana tiene ruido.
+    // Detras de una pared medida no se toca (la profundidad manda); detras de una estimada o colocada a mano si.
+    public static bool AjustarAParedSala(Vector3 cabeza, ref Vector3 punto, ref Vector3 normal)
+    {
+        if (!SalaValida) return false;
+        Vector3 v = punto - cabeza;
+        float dProf = v.magnitude;
+        if (dProf < 0.5f) return false;
+        Vector3 dir = v / dProf;
+
+        Pared mejor = null;
+        float mejorT = float.MaxValue;
+        foreach (var w in ParedesSala)
+        {
+            float den = Vector3.Dot(w.normal, dir);
+            if (den > -0.05f) continue; // el rayo no va hacia esta pared
+            float t = (w.d - Vector3.Dot(w.normal, cabeza)) / den;
+            if (t < 0.3f) continue;
+            Vector3 p = cabeza + dir * t;
+            float tg = Vector3.Dot(w.tangente, p);
+            if (tg < w.t0 - 0.3f || tg > w.t1 + 0.3f) continue;
+            if (p.y < w.y0 - 0.3f || p.y > w.y1 + 0.3f) continue;
+            if (t < mejorT) { mejorT = t; mejor = w; }
+        }
+        if (mejor == null) return false;
+
+        bool pareceTecho = normal.y > 0.7f || normal.y < -0.5f; // una mesa delante de la pared no se mueve a la pared
+        bool cerca = !pareceTecho && Mathf.Abs(dProf - mejorT) < 0.4f;
+        bool detras = (mejor.estimada || mejor.colocada) && dProf > mejorT + 0.4f;
+        if (!cerca && !detras) return false;
+
+        punto = cabeza + dir * mejorT;
+        normal = mejor.normal;
+        return true;
+    }
+
     // La sala guardada es un punto de partida: el escaneo en vivo la corrige pared a pared.
     // Una pared grande medida cerca de un limite guardado (a menos de 0.8 m) mueve ese limite.
     // Solo se descarta todo si la orientacion no coincide o si varias paredes grandes no encajan con ningun limite.

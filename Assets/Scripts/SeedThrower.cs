@@ -241,6 +241,14 @@ public class SeedThrower : MonoBehaviour
             detalle = "n.y=" + n.y.ToString("0.00") + " y=" + punto.y.ToString("0.00");
         }
 
+        if (cam != null && RoomScanner.AjustarAParedSala(cam.transform.position, ref punto, ref n))
+        {
+            t.position = punto;
+            tipo = "Pared";
+            color = Color.cyan;
+            detalle += " (ajustada a la pared de la sala)";
+        }
+
         Debug.Log("[AR] semilla: ATERRIZO en " + tipo + " " + detalle + " camY=" + (cam != null ? cam.transform.position.y.ToString("0.00") : "?"));
 
         // Resultado segun la propiedad de la superficie (ver PropiedadesSuperficie).

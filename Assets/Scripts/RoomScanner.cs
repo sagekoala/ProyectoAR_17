@@ -45,6 +45,20 @@ public class RoomScanner : MonoBehaviour
     struct Celda { public Vector3 pos; public Vector3 normal; public int n; }
     static List<Celda> ultimasVerticales = new List<Celda>();
 
+    [Serializable]
+    class Guardado
+    {
+        public float ax, az, aLo, aHi, bLo, bHi, suelo, techo;
+        public float[] manual = new float[4]; // 1e9 = sin colocar a mano
+        public int estimadas;                  // bits 0..3: pared estimada
+    }
+    const float SinManual = 1e9f;
+    static bool salaCargada;                   // sala cargada del disco: no se recalcula hasta reiniciar
+    static float proxGuardado;
+    static string ultimoGuardado = "";
+    static float guardadoSuelo = float.NaN, guardadoTecho = float.NaN;
+    static string RutaGuardado { get { return System.IO.Path.Combine(Application.persistentDataPath, "sala.json"); } }
+
     const float Lado = 0.08f;
     const int MaxCeldas = 45000;
     const float DistMin = 0.5f;
@@ -93,6 +107,67 @@ public class RoomScanner : MonoBehaviour
         var go = new GameObject("RoomScanner");
         DontDestroyOnLoad(go);
         go.AddComponent<RoomScanner>();
+    }
+
+    void Awake() { CargarSala(); }
+
+    // Guarda la sala (ejes, 4 limites, suelo, techo, paredes colocadas a mano) para no tener que volver a escanear.
+    static void GuardarSala()
+    {
+        if (!SalaValida || float.IsNaN(SueloY) && float.IsNaN(guardadoSuelo)) return;
+        var g = new Guardado
+        {
+            ax = salaA.x, az = salaA.z, aLo = salaALo, aHi = salaAHi, bLo = salaBLo, bHi = salaBHi,
+            suelo = float.IsNaN(SueloY) ? guardadoSuelo : SueloY,
+            techo = float.IsNaN(TechoY) ? guardadoTecho : TechoY,
+        };
+        for (int i = 0; i < 4; i++)
+        {
+            g.manual[i] = float.IsNaN(manual[i]) ? SinManual : manual[i];
+            if (i < ParedesSala.Count && ParedesSala[i].estimada) g.estimadas |= 1 << i;
+        }
+        string firma = string.Format("{0:0.00}|{1:0.00}|{2:0.00}|{3:0.00}|{4:0.00}|{5:0.00}|{6:0.00}|{7:0.00}|{8}",
+            g.ax, g.az, g.aLo, g.aHi, g.bLo, g.bHi, g.suelo, g.techo, g.estimadas);
+        for (int i = 0; i < 4; i++) firma += "|" + g.manual[i].ToString("0.00");
+        if (firma == ultimoGuardado || Time.unscaledTime < proxGuardado) return;
+        try
+        {
+            System.IO.File.WriteAllText(RutaGuardado, JsonUtility.ToJson(g));
+            ultimoGuardado = firma;
+            proxGuardado = Time.unscaledTime + 5f;
+            Debug.Log("[AR] escaner: sala guardada (" + (g.aHi - g.aLo).ToString("0.0") + " x " + (g.bHi - g.bLo).ToString("0.0") + " m)");
+        }
+        catch (Exception e) { Debug.Log("[AR] escaner: no se pudo guardar la sala: " + e.Message); }
+    }
+
+    static void CargarSala()
+    {
+        try
+        {
+            if (!System.IO.File.Exists(RutaGuardado)) return;
+            var g = JsonUtility.FromJson<Guardado>(System.IO.File.ReadAllText(RutaGuardado));
+            if (g == null || g.manual == null || g.manual.Length != 4) return;
+            salaA = new Vector3(g.ax, 0f, g.az).normalized;
+            if (salaA == Vector3.zero) return;
+            salaB = new Vector3(salaA.z, 0f, -salaA.x);
+            salaALo = g.aLo; salaAHi = g.aHi; salaBLo = g.bLo; salaBHi = g.bHi;
+            guardadoSuelo = g.suelo; guardadoTecho = g.techo;
+            SueloY = g.suelo; TechoY = g.techo;
+            for (int i = 0; i < 4; i++) manual[i] = g.manual[i] >= SinManual * 0.5f ? float.NaN : g.manual[i];
+            cargadasEstimadas = g.estimadas;
+            salaCargada = true;
+            Debug.Log("[AR] escaner: sala cargada del disco (" + (g.aHi - g.aLo).ToString("0.0") + " x " + (g.bHi - g.bLo).ToString("0.0") + " m)");
+        }
+        catch (Exception e) { Debug.Log("[AR] escaner: no se pudo cargar la sala: " + e.Message); salaCargada = false; }
+    }
+    static int cargadasEstimadas;
+
+    static void BorrarGuardado()
+    {
+        try { if (System.IO.File.Exists(RutaGuardado)) System.IO.File.Delete(RutaGuardado); } catch (Exception) { }
+        ultimoGuardado = "";
+        guardadoSuelo = float.NaN; guardadoTecho = float.NaN;
+        salaCargada = false;
     }
 
     // Dorso de la mano izquierda mantenido 0.7 s = mostrar/ocultar (una vez hasta soltar).
@@ -207,6 +282,7 @@ public class RoomScanner : MonoBehaviour
         ParedesSala.Clear();
         SalaValida = false;
         salaA = Vector3.zero;
+        BorrarGuardado();
         for (int i = 0; i < 4; i++) manual[i] = float.NaN;
         SueloY = float.NaN;
         TechoY = float.NaN;
@@ -336,8 +412,11 @@ public class RoomScanner : MonoBehaviour
         }
 
         float camY = cam.transform.position.y;
-        SueloY = BuscarAltura(arriba, true, -5f, camY - 0.8f, out float s) ? s : float.NaN;
-        TechoY = BuscarAltura(abajo, false, camY + 0.3f, 10f, out float t) ? t : float.NaN;
+        if (!salaCargada)
+        {
+            SueloY = BuscarAltura(arriba, true, -5f, camY - 0.8f, out float s) ? s : float.NaN;
+            TechoY = BuscarAltura(abajo, false, camY + 0.3f, 10f, out float t) ? t : float.NaN;
+        }
 
         var nuevas = new List<Pared>();
         ultimasVerticales = verticales;
@@ -422,6 +501,7 @@ public class RoomScanner : MonoBehaviour
     {
         SalaValida = false;
         ParedesSala.Clear();
+        if (salaCargada) { ConstruirDesdeGuardado(); return; }
         if (Paredes.Count < 2) return;
 
         if (salaA == Vector3.zero)
@@ -498,11 +578,35 @@ public class RoomScanner : MonoBehaviour
 
         salaALo = aLo; salaAHi = aHi; salaBLo = bLo; salaBHi = bHi;
 
-        ParedesSala.Add(new Pared { normal = a, tangente = b, d = aLo, t0 = bLo, t1 = bHi, y0 = y0, y1 = y1, estimada = eAMin && float.IsNaN(manual[0]), colocada = !float.IsNaN(manual[0]), celdas = aMinW != null ? aMinW.celdas : 0 });
-        ParedesSala.Add(new Pared { normal = b, tangente = -a, d = bLo, t0 = -aHi, t1 = -aLo, y0 = y0, y1 = y1, estimada = eBMin && float.IsNaN(manual[1]), colocada = !float.IsNaN(manual[1]), celdas = bMinW != null ? bMinW.celdas : 0 });
-        ParedesSala.Add(new Pared { normal = -a, tangente = -b, d = -aHi, t0 = -bHi, t1 = -bLo, y0 = y0, y1 = y1, estimada = eAMax && float.IsNaN(manual[2]), colocada = !float.IsNaN(manual[2]), celdas = aMaxW != null ? aMaxW.celdas : 0 });
-        ParedesSala.Add(new Pared { normal = -b, tangente = a, d = -bHi, t0 = aLo, t1 = aHi, y0 = y0, y1 = y1, estimada = eBMax && float.IsNaN(manual[3]), colocada = !float.IsNaN(manual[3]), celdas = bMaxW != null ? bMaxW.celdas : 0 });
+        AnadirParedesSala(a, b, aLo, aHi, bLo, bHi, y0, y1,
+            new[] { eAMin, eBMin, eAMax, eBMax },
+            new[] { aMinW != null ? aMinW.celdas : 0, bMinW != null ? bMinW.celdas : 0, aMaxW != null ? aMaxW.celdas : 0, bMaxW != null ? bMaxW.celdas : 0 });
         SalaValida = true;
+        GuardarSala();
+    }
+
+    void AnadirParedesSala(Vector3 a, Vector3 b, float aLo, float aHi, float bLo, float bHi, float y0, float y1, bool[] sinMedir, int[] cel)
+    {
+        ParedesSala.Add(new Pared { normal = a, tangente = b, d = aLo, t0 = bLo, t1 = bHi, y0 = y0, y1 = y1, estimada = sinMedir[0] && float.IsNaN(manual[0]), colocada = !float.IsNaN(manual[0]), celdas = cel[0] });
+        ParedesSala.Add(new Pared { normal = b, tangente = -a, d = bLo, t0 = -aHi, t1 = -aLo, y0 = y0, y1 = y1, estimada = sinMedir[1] && float.IsNaN(manual[1]), colocada = !float.IsNaN(manual[1]), celdas = cel[1] });
+        ParedesSala.Add(new Pared { normal = -a, tangente = -b, d = -aHi, t0 = -bHi, t1 = -bLo, y0 = y0, y1 = y1, estimada = sinMedir[2] && float.IsNaN(manual[2]), colocada = !float.IsNaN(manual[2]), celdas = cel[2] });
+        ParedesSala.Add(new Pared { normal = -b, tangente = a, d = -bHi, t0 = aLo, t1 = aHi, y0 = y0, y1 = y1, estimada = sinMedir[3] && float.IsNaN(manual[3]), colocada = !float.IsNaN(manual[3]), celdas = cel[3] });
+    }
+
+    // Sala cargada del disco: se usan los limites guardados (mas lo que se coloque a mano despues).
+    void ConstruirDesdeGuardado()
+    {
+        if (!float.IsNaN(manual[0])) salaALo = manual[0];
+        if (!float.IsNaN(manual[1])) salaBLo = manual[1];
+        if (!float.IsNaN(manual[2])) salaAHi = manual[2];
+        if (!float.IsNaN(manual[3])) salaBHi = manual[3];
+        float y0 = float.IsNaN(SueloY) ? guardadoSuelo : SueloY;
+        float y1 = float.IsNaN(TechoY) ? guardadoTecho : TechoY;
+        var est = new bool[4];
+        for (int i = 0; i < 4; i++) est[i] = (cargadasEstimadas & (1 << i)) != 0;
+        AnadirParedesSala(salaA, salaB, salaALo, salaAHi, salaBLo, salaBHi, y0, y1, est, new int[4]);
+        SalaValida = true;
+        GuardarSala();
     }
 
     static float Min(List<float> l) { float m = float.MaxValue; foreach (float v in l) if (v < m) m = v; return m; }

@@ -125,6 +125,7 @@ public class RoomScanner : MonoBehaviour
     // Guarda la sala (ejes, 4 limites, suelo, techo, paredes colocadas a mano) para no tener que volver a escanear.
     static void GuardarSala()
     {
+        if (SalaFija) return;
         if (!SalaValida || float.IsNaN(SueloY) && float.IsNaN(guardadoSuelo)) return;
         var g = new Guardado
         {
@@ -153,12 +154,19 @@ public class RoomScanner : MonoBehaviour
 
     // true: al reiniciar (puno 1.2 s) y cuando no hay sala guardada se usa la sala predefinida
     // (Resources/SalaPredefinida.json). false: se empieza a escanear desde cero.
+    // true: la sala predefinida manda siempre: se carga al arrancar, no se guarda ni se corrige con el escaneo.
+    const bool SalaFija = true;
     const bool UsarSalaPredefinida = true; // prueba en la sala del examen: empezar sin sala cargada
 
     static void CargarSala()
     {
         string json = null;
         string origen = "disco";
+        if (SalaFija)
+        {
+            json = TextoPredefinida();
+            if (json != null) { AplicarGuardado(json, "predefinida fija"); return; }
+        }
         try { if (System.IO.File.Exists(RutaGuardado)) json = System.IO.File.ReadAllText(RutaGuardado); }
         catch (Exception e) { Debug.Log("[AR] escaner: no se pudo leer la sala guardada: " + e.Message); }
         if (json == null && UsarSalaPredefinida) { json = TextoPredefinida(); origen = "predefinida"; }
@@ -765,7 +773,7 @@ public class RoomScanner : MonoBehaviour
         ParedesSala.Clear();
         if (salaCargada)
         {
-            if (!AjustarGuardadoConEscaneo()) { ConstruirDesdeGuardado(); return; }
+            if (SalaFija || !AjustarGuardadoConEscaneo()) { ConstruirDesdeGuardado(); return; }
             // Otra sala (o el origen del visor cambio): se descarta lo guardado y se usa el escaneo en vivo.
             salaCargada = false;
             salaA = Vector3.zero;

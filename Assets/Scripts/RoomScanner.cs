@@ -11,7 +11,7 @@ using UnityEngine.XR.ARSubsystems;
 //   - suelo y techo (altura)
 //   - paredes (un plano por pared: direccion, distancia, extension)
 // Y la dibuja como depuracion: planos transparentes + nube de puntos por tipo.
-//   Verde = suelo, amarillo = superficie horizontal alta (mesas), magenta = techo, cian = pared.
+//   Verde = suelo, amarillo = superficie horizontal alta (mesas), magenta = techo, cian = pared medida, naranja = pared estimada.
 // Mano izquierda: dorso hacia la cara 0.7 s = mostrar/ocultar. Puno izquierdo 1.2 s = borrar el escaneo.
 // Se crea solo al cargar la escena.
 public class RoomScanner : MonoBehaviour
@@ -24,12 +24,18 @@ public class RoomScanner : MonoBehaviour
         public float t0, t1;     // extension a lo largo de la tangente
         public float y0, y1;     // extension vertical
         public int celdas;
+        public bool estimada;    // pared que no se pudo medir (p. ej. cristal): se deduce de la sala
         public Vector3 Punto(float t, float y) { return normal * d + tangente * t + Vector3.up * y; }
     }
 
     public static float SueloY { get; private set; } = float.NaN;
     public static float TechoY { get; private set; } = float.NaN;
-    public static readonly List<Pared> Paredes = new List<Pared>();
+    public static readonly List<Pared> Paredes = new List<Pared>();      // paredes medidas (planos sueltos)
+    public static readonly List<Pared> ParedesSala = new List<Pared>();  // las 4 paredes de la sala completa
+    public static bool SalaValida { get; private set; }
+    static Vector3 salaA = Vector3.zero;   // eje fijo de la sala (normal de la primera pared grande)
+    static Vector3 salaB;
+    static float salaALo, salaAHi, salaBLo, salaBHi;
 
     struct Celda { public Vector3 pos; public Vector3 normal; public int n; }
 
@@ -143,6 +149,9 @@ public class RoomScanner : MonoBehaviour
     {
         celdas.Clear();
         Paredes.Clear();
+        ParedesSala.Clear();
+        SalaValida = false;
+        salaA = Vector3.zero;
         SueloY = float.NaN;
         TechoY = float.NaN;
         muestras = 0;
@@ -278,12 +287,21 @@ public class RoomScanner : MonoBehaviour
         AjustarParedes(verticales, nuevas);
         FusionarParalelas(nuevas);
         Reconciliar(nuevas);
+        ConstruirSala();
 
         resumen = "Escaneo: " + celdas.Count + " celdas | suelo " + (float.IsNaN(SueloY) ? "?" : SueloY.ToString("0.00")) +
                   " techo " + (float.IsNaN(TechoY) ? "?" : TechoY.ToString("0.00")) + " | paredes " + Paredes.Count;
+        if (SalaValida)
+        {
+            int est = 0;
+            foreach (var w in ParedesSala) if (w.estimada) est++;
+            resumen += "\nSala " + (salaAHi - salaALo).ToString("0.0") + " x " + (salaBHi - salaBLo).ToString("0.0") + " m" +
+                       (est > 0 ? " (" + est + " pared estimada)" : "");
+        }
 
         // Solo se escribe en el log cuando cambia la sala (o cada 15 s) para no llenarlo.
         string firma = (float.IsNaN(SueloY) ? "?" : SueloY.ToString("0.0")) + "/" + (float.IsNaN(TechoY) ? "?" : TechoY.ToString("0.0"));
+        if (SalaValida) firma += "|sala" + (salaAHi - salaALo).ToString("0.0") + "x" + (salaBHi - salaBLo).ToString("0.0");
         foreach (var p in Paredes)
             firma += "|" + Mathf.RoundToInt(Mathf.Atan2(p.normal.z, p.normal.x) * Mathf.Rad2Deg / 10f) + "," + p.d.ToString("0.0") + "," +
                      Mathf.RoundToInt(p.t0) + "," + Mathf.RoundToInt(p.t1);
@@ -292,6 +310,12 @@ public class RoomScanner : MonoBehaviour
             ultimaFirma = firma;
             ultimoLog = Time.unscaledTime;
             Debug.Log("[AR] escaner: " + resumen + " muestras=" + muestras);
+            if (SalaValida)
+            {
+                for (int i = 0; i < ParedesSala.Count; i++)
+                    Debug.Log("[AR] escaner: sala pared " + (i + 1) + (ParedesSala[i].estimada ? " (estimada)" : " (medida)") + " d=" +
+                              ParedesSala[i].d.ToString("0.00") + " t=" + ParedesSala[i].t0.ToString("0.0") + ".." + ParedesSala[i].t1.ToString("0.0"));
+            }
             for (int i = 0; i < Paredes.Count; i++)
             {
                 var p = Paredes[i];
@@ -300,6 +324,94 @@ public class RoomScanner : MonoBehaviour
             }
         }
     }
+
+    // Convierte los planos medidos en una sala rectangular completa de 4 paredes.
+    // Los ejes se fijan con la primera pared grande y no cambian (los numeros de pared se mantienen).
+    // Si una pared no se ha podido medir (cristal, puerta), se estima en el extremo de las paredes perpendiculares.
+    void ConstruirSala()
+    {
+        SalaValida = false;
+        ParedesSala.Clear();
+        if (Paredes.Count < 2) return;
+
+        if (salaA == Vector3.zero)
+        {
+            int g = 0;
+            for (int i = 1; i < Paredes.Count; i++) if (Paredes[i].celdas > Paredes[g].celdas) g = i;
+            Vector3 a0 = Paredes[g].normal;
+            bool hayPerpendicular = false;
+            foreach (var w in Paredes) if (Mathf.Abs(Vector3.Dot(w.normal, a0)) < 0.3f) hayPerpendicular = true;
+            if (!hayPerpendicular) return;
+            salaA = a0;
+            salaB = new Vector3(a0.z, 0f, -a0.x);
+        }
+        Vector3 a = salaA;
+        Vector3 b = salaB;
+
+        // Extremos de las paredes de cada tipo (para estimar las que faltan y descartar lo que queda fuera de la sala).
+        var extA = new List<float>(); // alfa de los extremos de paredes con normal +-b
+        var extB = new List<float>(); // beta de los extremos de paredes con normal +-a
+        foreach (var w in Paredes)
+        {
+            Vector3 p0 = w.Punto(w.t0, 0f);
+            Vector3 p1 = w.Punto(w.t1, 0f);
+            if (Mathf.Abs(Vector3.Dot(w.normal, a)) > 0.85f) { extB.Add(Vector3.Dot(b, p0)); extB.Add(Vector3.Dot(b, p1)); }
+            else if (Mathf.Abs(Vector3.Dot(w.normal, b)) > 0.85f) { extA.Add(Vector3.Dot(a, p0)); extA.Add(Vector3.Dot(a, p1)); }
+        }
+
+        Pared aMinW = null, aMaxW = null, bMinW = null, bMaxW = null;
+        const float Margen = 1.2f;
+        foreach (var w in Paredes)
+        {
+            Vector3 pm = w.Punto((w.t0 + w.t1) * 0.5f, 0f);
+            float da = Vector3.Dot(w.normal, a);
+            float db = Vector3.Dot(w.normal, b);
+            if (Mathf.Abs(da) > 0.85f)
+            {
+                float al = Vector3.Dot(a, pm);
+                if (extA.Count > 0 && (al < Min(extA) - Margen || al > Max(extA) + Margen)) continue; // fuera de la sala (p. ej. pasillo visto a traves del cristal)
+                if (da > 0) { if (aMinW == null || w.celdas > aMinW.celdas) aMinW = w; }
+                else { if (aMaxW == null || w.celdas > aMaxW.celdas) aMaxW = w; }
+            }
+            else if (Mathf.Abs(db) > 0.85f)
+            {
+                float be = Vector3.Dot(b, pm);
+                if (extB.Count > 0 && (be < Min(extB) - Margen || be > Max(extB) + Margen)) continue;
+                if (db > 0) { if (bMinW == null || w.celdas > bMinW.celdas) bMinW = w; }
+                else { if (bMaxW == null || w.celdas > bMaxW.celdas) bMaxW = w; }
+            }
+        }
+
+        bool eAMin = aMinW == null, eAMax = aMaxW == null, eBMin = bMinW == null, eBMax = bMaxW == null;
+        if ((eAMin || eAMax) && extA.Count == 0) return;
+        if ((eBMin || eBMax) && extB.Count == 0) return;
+
+        float aLo = eAMin ? Min(extA) - 0.05f : Vector3.Dot(a, aMinW.Punto((aMinW.t0 + aMinW.t1) * 0.5f, 0f));
+        float aHi = eAMax ? Max(extA) + 0.05f : Vector3.Dot(a, aMaxW.Punto((aMaxW.t0 + aMaxW.t1) * 0.5f, 0f));
+        float bLo = eBMin ? Min(extB) - 0.05f : Vector3.Dot(b, bMinW.Punto((bMinW.t0 + bMinW.t1) * 0.5f, 0f));
+        float bHi = eBMax ? Max(extB) + 0.05f : Vector3.Dot(b, bMaxW.Punto((bMaxW.t0 + bMaxW.t1) * 0.5f, 0f));
+        if (aHi - aLo < 1f || bHi - bLo < 1f) return;
+
+        float y0 = SueloY, y1 = TechoY;
+        if (float.IsNaN(y0) || float.IsNaN(y1))
+        {
+            float mn = float.MaxValue, mx = float.MinValue;
+            foreach (var w in Paredes) { mn = Mathf.Min(mn, w.y0); mx = Mathf.Max(mx, w.y1); }
+            if (float.IsNaN(y0)) y0 = mn;
+            if (float.IsNaN(y1)) y1 = mx;
+        }
+
+        salaALo = aLo; salaAHi = aHi; salaBLo = bLo; salaBHi = bHi;
+
+        ParedesSala.Add(new Pared { normal = a, tangente = b, d = aLo, t0 = bLo, t1 = bHi, y0 = y0, y1 = y1, estimada = eAMin, celdas = aMinW != null ? aMinW.celdas : 0 });
+        ParedesSala.Add(new Pared { normal = b, tangente = -a, d = bLo, t0 = -aHi, t1 = -aLo, y0 = y0, y1 = y1, estimada = eBMin, celdas = bMinW != null ? bMinW.celdas : 0 });
+        ParedesSala.Add(new Pared { normal = -a, tangente = -b, d = -aHi, t0 = -bHi, t1 = -bLo, y0 = y0, y1 = y1, estimada = eAMax, celdas = aMaxW != null ? aMaxW.celdas : 0 });
+        ParedesSala.Add(new Pared { normal = -b, tangente = a, d = -bHi, t0 = aLo, t1 = aHi, y0 = y0, y1 = y1, estimada = eBMax, celdas = bMaxW != null ? bMaxW.celdas : 0 });
+        SalaValida = true;
+    }
+
+    static float Min(List<float> l) { float m = float.MaxValue; foreach (float v in l) if (v < m) m = v; return m; }
+    static float Max(List<float> l) { float m = float.MinValue; foreach (float v in l) if (v > m) m = v; return m; }
 
     // Une paredes casi paralelas y a menos de 35 cm (un hueco o un mueble pegado parte una pared en dos).
     static void FusionarParalelas(List<Pared> lista)
@@ -547,28 +659,53 @@ public class RoomScanner : MonoBehaviour
         int plano = 0;
         int etiqueta = 0;
 
-        // Paredes.
-        for (int i = 0; i < Paredes.Count; i++)
+        // Paredes: las 4 de la sala si esta completa; si no, los planos medidos.
+        var lista = SalaValida ? ParedesSala : Paredes;
+        for (int i = 0; i < lista.Count; i++)
         {
-            var p = Paredes[i];
-            PlanoQuad(plano++, p.Punto(p.t0, p.y0), p.Punto(p.t1, p.y0), p.Punto(p.t1, p.y1), p.Punto(p.t0, p.y1), colorNube[3]);
+            var p = lista[i];
+            PlanoQuad(plano++, p.Punto(p.t0, p.y0), p.Punto(p.t1, p.y0), p.Punto(p.t1, p.y1), p.Punto(p.t0, p.y1),
+                      p.estimada ? new Color(1f, 0.6f, 0.1f) : colorNube[3]);
             var et = Etiqueta(etiqueta++);
-            et.text = "Pared " + (i + 1) + "  " + (p.t1 - p.t0).ToString("0.0") + " m";
+            et.text = "Pared " + (i + 1) + (p.estimada ? " (estimada)" : "") + "  " + (p.t1 - p.t0).ToString("0.0") + " m";
             et.transform.position = p.Punto((p.t0 + p.t1) * 0.5f, (p.y0 + p.y1) * 0.5f) + p.normal * 0.05f;
         }
 
-        // Suelo y techo: rectangulo alineado con la pared mas grande.
-        Vector3 eje = Vector3.right;
-        Vector3 ejeB = Vector3.forward;
-        if (Paredes.Count > 0)
+        if (SalaValida)
         {
-            int g = 0;
-            for (int i = 1; i < Paredes.Count; i++) if (Paredes[i].celdas > Paredes[g].celdas) g = i;
-            eje = Paredes[g].tangente;
-            ejeB = Paredes[g].normal;
+            // Suelo y techo ocupan toda la sala.
+            Vector3 a = salaA, b = salaB;
+            Vector3 P(float al, float be, float y) { return a * al + b * be + Vector3.up * y; }
+            if (!float.IsNaN(SueloY))
+            {
+                PlanoQuad(plano++, P(salaALo, salaBLo, SueloY), P(salaAHi, salaBLo, SueloY), P(salaAHi, salaBHi, SueloY), P(salaALo, salaBHi, SueloY), colorNube[0]);
+                var et = Etiqueta(etiqueta++);
+                et.text = "Suelo  y=" + SueloY.ToString("0.00");
+                et.transform.position = P((salaALo + salaAHi) * 0.5f, (salaBLo + salaBHi) * 0.5f, SueloY + 0.1f);
+            }
+            if (!float.IsNaN(TechoY))
+            {
+                PlanoQuad(plano++, P(salaALo, salaBLo, TechoY), P(salaAHi, salaBLo, TechoY), P(salaAHi, salaBHi, TechoY), P(salaALo, salaBHi, TechoY), colorNube[2]);
+                var et = Etiqueta(etiqueta++);
+                et.text = "Techo  y=" + TechoY.ToString("0.00");
+                et.transform.position = P((salaALo + salaAHi) * 0.5f, (salaBLo + salaBHi) * 0.5f, TechoY - 0.1f);
+            }
         }
-        RectanguloHorizontal(ref plano, ref etiqueta, SueloY, true, eje, ejeB, colorNube[0], "Suelo");
-        RectanguloHorizontal(ref plano, ref etiqueta, TechoY, false, eje, ejeB, colorNube[2], "Techo");
+        else
+        {
+            // Sin sala completa: rectangulo alineado con la pared mas grande, segun los puntos medidos.
+            Vector3 eje = Vector3.right;
+            Vector3 ejeB = Vector3.forward;
+            if (Paredes.Count > 0)
+            {
+                int g = 0;
+                for (int i = 1; i < Paredes.Count; i++) if (Paredes[i].celdas > Paredes[g].celdas) g = i;
+                eje = Paredes[g].tangente;
+                ejeB = Paredes[g].normal;
+            }
+            RectanguloHorizontal(ref plano, ref etiqueta, SueloY, true, eje, ejeB, colorNube[0], "Suelo");
+            RectanguloHorizontal(ref plano, ref etiqueta, TechoY, false, eje, ejeB, colorNube[2], "Techo");
+        }
 
         for (int i = plano; i < planos.Count; i++) planos[i].SetActive(false);
         for (int i = etiqueta; i < etiquetas.Count; i++) etiquetas[i].gameObject.SetActive(false);
@@ -623,8 +760,8 @@ public class RoomScanner : MonoBehaviour
             for (int i = 0; i < l.Count; i += paso, q++)
             {
                 Vector3 n = l[i].normal;
-                Vector3 r = Vector3.Cross(Mathf.Abs(n.y) > 0.9f ? Vector3.right : Vector3.up, n).normalized * 0.025f;
-                Vector3 u = Vector3.Cross(n, r).normalized * 0.025f;
+                Vector3 r = Vector3.Cross(Mathf.Abs(n.y) > 0.9f ? Vector3.right : Vector3.up, n).normalized * 0.035f;
+                Vector3 u = Vector3.Cross(n, r).normalized * 0.035f;
                 Vector3 c = l[i].pos + n * 0.01f;
                 int v = q * 4;
                 vert[v] = c - r - u;

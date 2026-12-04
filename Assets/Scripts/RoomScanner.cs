@@ -565,17 +565,19 @@ public class RoomScanner : MonoBehaviour
             Vector3 pm = w.Punto((w.t0 + w.t1) * 0.5f, 0f);
             float da = Vector3.Dot(w.normal, a);
             float db = Vector3.Dot(w.normal, b);
+            // Una pared grande y bien medida es de la sala aunque las paredes perpendiculares se hayan medido a medias.
+            bool grande = w.celdas >= 300 && (w.t1 - w.t0) >= 4f;
             if (Mathf.Abs(da) > 0.85f)
             {
                 float al = Vector3.Dot(a, pm);
-                if (extA.Count > 0 && (al < Min(extA) - Margen || al > Max(extA) + Margen)) continue; // fuera de la sala (p. ej. pasillo visto a traves del cristal)
+                if (!grande && extA.Count > 0 && (al < Min(extA) - Margen || al > Max(extA) + Margen)) continue; // fuera de la sala (p. ej. pasillo visto a traves del cristal)
                 if (da > 0) { if (aMinW == null || w.celdas > aMinW.celdas) aMinW = w; }
                 else { if (aMaxW == null || w.celdas > aMaxW.celdas) aMaxW = w; }
             }
             else if (Mathf.Abs(db) > 0.85f)
             {
                 float be = Vector3.Dot(b, pm);
-                if (extB.Count > 0 && (be < Min(extB) - Margen || be > Max(extB) + Margen)) continue;
+                if (!grande && extB.Count > 0 && (be < Min(extB) - Margen || be > Max(extB) + Margen)) continue;
                 if (db > 0) { if (bMinW == null || w.celdas > bMinW.celdas) bMinW = w; }
                 else { if (bMaxW == null || w.celdas > bMaxW.celdas) bMaxW = w; }
             }

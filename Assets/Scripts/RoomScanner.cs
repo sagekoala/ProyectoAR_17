@@ -82,7 +82,7 @@ public class RoomScanner : MonoBehaviour
     ARRaycastManager rayos;
     bool sucio;
     float proximoAjuste;
-    bool visible = true;
+    bool visible = false; // la sala se calcula siempre, pero no se dibuja hasta pedirlo (dorso izquierdo o menu)
     float dorsoDesde = -1f;
     float pelliscoDesde = -1f;
     XRHandSubsystem manos;

@@ -294,6 +294,7 @@ public class RoomScanner : MonoBehaviour
 
         ComprobarDorso();
         ComprobarPellizco(cam);
+        ComprobarEsquinas(cam);
 
         // Puno izquierdo mantenido = borrar.
         if (GestureRecognizer.Izquierda == Gesto.Puno)
@@ -329,6 +330,131 @@ public class RoomScanner : MonoBehaviour
 
     // Pellizco izquierdo mantenido 1 s con la mano tocando una pared = esa pared pasa por ese punto.
     // Sirve para las paredes que el sensor no puede medir (cristal).
+    // Alineacion por dos esquinas: mano izquierda abierta (palma hacia la cara) 1.5 s con la punta del indice tocando
+    // una esquina vertical entre dos paredes (a cualquier altura); luego la otra esquina de esa misma pared.
+    // Coloca la sala predefinida (medidas ya conocidas) en esas dos esquinas, sin escanear.
+    float palmaDesde = -1f;
+    int esquinasFijadas;
+    Vector3 esquina1, cabeza1;
+    float esquinaTiempo;
+    string mensajeCal = "";
+    float mensajeHasta;
+
+    void Mensaje(string t)
+    {
+        mensajeCal = t;
+        mensajeHasta = Time.unscaledTime + 6f;
+        Debug.Log("[AR] escaner: " + t);
+    }
+
+    bool PuntaIndiceIzquierda(out Vector3 punto)
+    {
+        punto = Vector3.zero;
+        if (manos == null)
+        {
+            var lista = new List<XRHandSubsystem>();
+            SubsystemManager.GetSubsystems(lista);
+            if (lista.Count > 0) manos = lista[0];
+        }
+        if (manos == null || !manos.running) return false;
+        if (origenXR == null) origenXR = FindAnyObjectByType<XROrigin>();
+        if (origenXR == null) return false;
+        var mano = manos.leftHand;
+        if (!mano.isTracked) return false;
+        if (!mano.GetJoint(XRHandJointID.IndexTip).TryGetPose(out Pose indice)) return false;
+        punto = origenXR.transform.TransformPoint(indice.position);
+        return true;
+    }
+
+    // Medidas de la sala predefinida: largo (la mayor), ancho, alto y altura del suelo.
+    static bool MedidasPredefinidas(out float largo, out float ancho, out float alto, out float suelo)
+    {
+        largo = ancho = alto = suelo = 0f;
+        var json = TextoPredefinida();
+        if (json == null) return false;
+        var g = JsonUtility.FromJson<Guardado>(json);
+        if (g == null) return false;
+        float a = g.aHi - g.aLo, b = g.bHi - g.bLo;
+        largo = Mathf.Max(a, b);
+        ancho = Mathf.Min(a, b);
+        suelo = g.suelo;
+        alto = g.techo - g.suelo;
+        return largo > 1f && ancho > 1f;
+    }
+
+    void ComprobarEsquinas(Camera cam)
+    {
+        if (esquinasFijadas == 1 && Time.unscaledTime - esquinaTiempo > 25f)
+        {
+            esquinasFijadas = 0;
+            Mensaje("Esquinas: cancelado (pasaron 25 s)");
+        }
+        if (GestureRecognizer.Izquierda != Gesto.Palma) { palmaDesde = -1f; return; }
+        if (palmaDesde < 0f) { palmaDesde = Time.unscaledTime; return; }
+        if (palmaDesde == float.MaxValue || Time.unscaledTime - palmaDesde < 1.5f) return;
+        palmaDesde = float.MaxValue;
+        if (!PuntaIndiceIzquierda(out Vector3 p)) return;
+
+        if (esquinasFijadas == 0)
+        {
+            esquina1 = p;
+            cabeza1 = cam.transform.position;
+            esquinaTiempo = Time.unscaledTime;
+            esquinasFijadas = 1;
+            Mensaje("Esquina 1 fijada. Ahora otra esquina de la misma pared");
+            PropiedadesSuperficie.Aviso(p, "Esquina 1", cam, -cam.transform.forward);
+            return;
+        }
+
+        Vector3 cabeza = (cabeza1 + cam.transform.position) * 0.5f;
+        if (AlinearSala(esquina1, p, cabeza)) esquinasFijadas = 0;
+        else esquinaTiempo = Time.unscaledTime; // la segunda esquina no valio: se puede repetir sin volver a fijar la primera
+        PropiedadesSuperficie.Aviso(p, "Esquina 2", cam, -cam.transform.forward);
+    }
+
+    bool AlinearSala(Vector3 c1, Vector3 c2, Vector3 cabeza)
+    {
+        if (!MedidasPredefinidas(out float largo, out float ancho, out float alto, out float suelo))
+        {
+            Mensaje("Esquinas: no hay medidas de la sala predefinida");
+            return false;
+        }
+        Vector3 d = c2 - c1;
+        d.y = 0f;
+        float len = d.magnitude;
+        if (len < 1f)
+        {
+            Mensaje("Esquinas: muy juntas (" + len.ToString("0.0") + " m), prueba otra esquina");
+            return false;
+        }
+
+        // La distancia entre las dos esquinas dice si es la pared larga o la corta.
+        float lenA = Mathf.Abs(len - largo) <= Mathf.Abs(len - ancho) ? largo : ancho;
+        float lenB = lenA == largo ? ancho : largo;
+        Vector3 a = d / len;
+        Vector3 b = new Vector3(a.z, 0f, -a.x);
+        Vector3 haciaCabeza = new Vector3(cabeza.x - c1.x, 0f, cabeza.z - c1.z);
+        float lado = Vector3.Dot(b, haciaCabeza) >= 0f ? 1f : -1f; // la sala queda del lado donde estas
+        Vector3 centro = c1 + a * (lenA * 0.5f) + b * (lado * lenB * 0.5f);
+        float ca = Vector3.Dot(a, centro), cb = Vector3.Dot(b, centro);
+
+        salaA = a;
+        salaB = b;
+        salaALo = ca - lenA * 0.5f; salaAHi = ca + lenA * 0.5f;
+        salaBLo = cb - lenB * 0.5f; salaBHi = cb + lenB * 0.5f;
+        for (int i = 0; i < 4; i++) manual[i] = float.NaN;
+        cargadasEstimadas = 0;
+        guardadoSuelo = suelo; guardadoTecho = suelo + alto;
+        SueloY = suelo; TechoY = suelo + alto;
+        salaCargada = true;
+        ultimoGuardado = "";
+        proxGuardado = 0f;
+        sucio = true;
+        proximoAjuste = 0f;
+        Mensaje("Sala colocada: " + lenA.ToString("0.0") + " x " + lenB.ToString("0.0") + " m (esquinas a " + len.ToString("0.0") + " m)");
+        return true;
+    }
+
     void ComprobarPellizco(Camera cam)
     {
         if (GestureRecognizer.Izquierda != Gesto.Pellizco) { pelliscoDesde = -1f; return; }
@@ -1117,6 +1243,6 @@ public class RoomScanner : MonoBehaviour
             hud.transform.localPosition = new Vector3(-0.1f, -0.28f, 0.7f);
             hud.transform.localRotation = Quaternion.identity;
         }
-        hud.text = resumen == "" ? "Escaneo: mira alrededor" : resumen;
+        hud.text = (Time.unscaledTime < mensajeHasta ? mensajeCal + "\n" : "") + (resumen == "" ? "Escaneo: mira alrededor" : resumen);
     }
 }

@@ -202,15 +202,8 @@ public class SeedThrower : MonoBehaviour
                         Debug.Log("[AR] semilla: vuelo dSemilla=" + dSemilla.ToString("0.00") + " dSuperficie=" + dSuperficie.ToString("0.00"));
                     if (dSemilla >= dSuperficie - 0.02f)
                     {
-                        // Un impacto aislado (sin vecinos que formen una superficie) es ruido del sensor:
-                        // la semilla sigue volando en vez de quedarse parada en el aire.
-                        if (NormalDesde(cam, hit, out _))
-                        {
-                            choco = true;
-                            puntoChoque = hit;
-                        }
-                        else if (Time.frameCount % 15 == 0)
-                            Debug.Log("[AR] semilla: impacto aislado a " + dSuperficie.ToString("0.00") + " m ignorado");
+                        choco = true;
+                        puntoChoque = hit;
                     }
                 }
             }
@@ -240,7 +233,7 @@ public class SeedThrower : MonoBehaviour
         {
             if (n.y > 0.7f)
             {
-                if (punto.y < PropiedadesSuperficie.AlturaSuelo + 0.2f) { tipo = "Suelo"; color = Color.green; }
+                if (punto.y < 0.2f) { tipo = "Suelo"; color = Color.green; }
                 else { tipo = "Mesa"; color = Color.yellow; }
             }
             else if (n.y < -0.5f) { tipo = "Techo"; color = Color.magenta; }
@@ -248,15 +241,7 @@ public class SeedThrower : MonoBehaviour
             detalle = "n.y=" + n.y.ToString("0.00") + " y=" + punto.y.ToString("0.00");
         }
 
-        if (cam != null && RoomScanner.AjustarAParedSala(cam.transform.position, ref punto, ref n))
-        {
-            t.position = punto;
-            tipo = "Pared";
-            color = Color.cyan;
-            detalle += " (ajustada a la pared de la sala)";
-        }
-
-        Debug.Log("[AR] semilla: ATERRIZO en " + tipo + " " + detalle + " dCab=" + (cam != null ? Vector3.Distance(cam.transform.position, punto).ToString("0.00") : "?") + " camY=" + (cam != null ? cam.transform.position.y.ToString("0.00") : "?"));
+        Debug.Log("[AR] semilla: ATERRIZO en " + tipo + " " + detalle + " camY=" + (cam != null ? cam.transform.position.y.ToString("0.00") : "?"));
 
         // Resultado segun la propiedad de la superficie (ver PropiedadesSuperficie).
         string id = tipo;

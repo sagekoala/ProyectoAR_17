@@ -32,32 +32,9 @@ public static class PropiedadesSuperficie
 
     // Una pared se identifica por su plano. Solo los impactos fiables (normal casi horizontal)
     // crean paredes nuevas; los dudosos (cerca del suelo o el techo) se asignan a la mas cercana.
-    // Altura del suelo: la medida por el escaner de sala si existe, si no 0 (el origen del visor esta en el suelo).
-    public static float AlturaSuelo { get { return float.IsNaN(RoomScanner.SueloY) ? 0f : RoomScanner.SueloY; } }
-
-    // Si el escaner tiene la sala de 4 paredes, cada pared tiene un numero fijo (1..4) y una propiedad propia.
-    static bool ParedDeSala(Vector3 normal, Vector3 punto, out int indice)
-    {
-        indice = -1;
-        if (!RoomScanner.SalaValida) return false;
-        var h = new Vector3(normal.x, 0f, normal.z);
-        if (h.sqrMagnitude < 1e-6f) return false;
-        h.Normalize();
-        float mejor = 1.5f;
-        for (int i = 0; i < RoomScanner.ParedesSala.Count; i++)
-        {
-            var w = RoomScanner.ParedesSala[i];
-            if (Vector3.Dot(w.normal, h) < 0.5f) continue; // la pared tiene que mirar hacia donde mira la superficie
-            float dist = Mathf.Abs(Vector3.Dot(w.normal, punto) - w.d);
-            if (dist < mejor) { mejor = dist; indice = i; }
-        }
-        return indice >= 0;
-    }
-
     public static string Id(string tipo, Vector3 normal, Vector3 punto)
     {
         if (tipo != "Pared") return tipo;
-        if (ParedDeSala(normal, punto, out int idx)) return "Pared " + (idx + 1);
 
         var h = new Vector3(normal.x, 0f, normal.z);
         bool fiable = h.magnitude > 0.9f;
@@ -118,7 +95,7 @@ public static class PropiedadesSuperficie
 
     public static string TipoSegunNormal(Vector3 normal, Vector3 punto)
     {
-        if (normal.y > 0.7f) return punto.y < AlturaSuelo + 0.2f ? "Suelo" : "Mesa";
+        if (normal.y > 0.7f) return punto.y < 0.2f ? "Suelo" : "Mesa";
         if (normal.y < -0.5f) return "Techo";
         return "Pared";
     }

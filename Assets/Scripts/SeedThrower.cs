@@ -202,8 +202,15 @@ public class SeedThrower : MonoBehaviour
                         Debug.Log("[AR] semilla: vuelo dSemilla=" + dSemilla.ToString("0.00") + " dSuperficie=" + dSuperficie.ToString("0.00"));
                     if (dSemilla >= dSuperficie - 0.02f)
                     {
-                        choco = true;
-                        puntoChoque = hit;
+                        // Un impacto aislado (sin vecinos que formen una superficie) es ruido del sensor:
+                        // la semilla sigue volando en vez de quedarse parada en el aire.
+                        if (NormalDesde(cam, hit, out _))
+                        {
+                            choco = true;
+                            puntoChoque = hit;
+                        }
+                        else if (Time.frameCount % 15 == 0)
+                            Debug.Log("[AR] semilla: impacto aislado a " + dSuperficie.ToString("0.00") + " m ignorado");
                     }
                 }
             }

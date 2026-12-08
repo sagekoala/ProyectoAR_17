@@ -751,7 +751,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   SpawnOnStart: 1
-  MeshMaterial: {fileID: 2100000, guid: 925da40564ab4992a29c69dd5ad8723f, type: 2}
+  MeshMaterial: {fileID: 2100000, guid: 6fb60ad978ac4184da102fbaf103225d, type: 2}
   BarycentricCoordinatesEnabled: 1
   Colliders: 1
   CutHoles: 0

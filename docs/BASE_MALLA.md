@@ -1,4 +1,17 @@
-# Base: malla de la sala con Building Blocks (Meta XR SDK)
+# Base: malla MRUK (Meta XR SDK 210, configuracion de Edgard)
+
+Esta rama (`base/malla-mruk`): escena `Assets/Scenes/MallaMRUK.unity` con los 4 bloques
+Camera Rig, Passthrough, MR Utility Kit (Device With Prefab Fallback) y **EffectMesh - Global Mesh**:
+Current Room Only, material **Wireframe del paquete MRUK**, Barycentric Coordinates, Colliders, Cast Shadows,
+Cut Holes Nothing, Labels `GLOBAL_MESH`.
+
+El material Wireframe lo pone solo `Assets/Malla/Editor/ConfigurarMallaMRUK.cs` la primera vez que se abre el
+proyecto con el paquete MRUK ya importado (mensaje `[Malla] Effect Mesh configurado con ...Wireframe.mat` en la
+consola). Si no sale: menu **Proyecto > Configurar malla MRUK (Wireframe)**. Comprobar en el Inspector del
+EffectMesh que Mesh Material = Wireframe antes de hacer la build.
+
+---
+
 
 Rama de base para el juego. Escena `Assets/Scenes/MallaLink.unity` con:
 

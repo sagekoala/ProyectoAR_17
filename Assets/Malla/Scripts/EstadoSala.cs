@@ -1,0 +1,71 @@
+using Meta.XR.MRUtilityKit;
+using UnityEngine;
+
+// Muestra (texto delante de la vista) y escribe en el log si MR Utility Kit ha recibido la sala
+// escaneada por las gafas y su malla global (GLOBAL_MESH). Se crea solo al cargar la escena.
+// Log: adb logcat -d Unity:I *:S | Select-String "\[Sala\]"
+public class EstadoSala : MonoBehaviour
+{
+    TextMesh texto;
+    string ultimo = "";
+    float proximo;
+    float inicio;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Create()
+    {
+        var go = new GameObject("EstadoSala");
+        DontDestroyOnLoad(go);
+        go.AddComponent<EstadoSala>();
+    }
+
+    void Start()
+    {
+        inicio = Time.time;
+        var t = new GameObject("TextoEstadoSala");
+        t.transform.SetParent(transform, false);
+        texto = t.AddComponent<TextMesh>();
+        texto.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        t.GetComponent<MeshRenderer>().sharedMaterial = texto.font.material;
+        texto.fontSize = 48;
+        texto.characterSize = 0.006f;
+        texto.anchor = TextAnchor.MiddleCenter;
+        texto.alignment = TextAlignment.Center;
+        texto.color = Color.yellow;
+    }
+
+    void Update()
+    {
+        var cam = Camera.main;
+        if (cam != null && texto != null)
+        {
+            var tr = texto.transform;
+            tr.position = cam.transform.position + cam.transform.forward * 1.2f - cam.transform.up * 0.35f;
+            tr.rotation = Quaternion.LookRotation(tr.position - cam.transform.position, Vector3.up);
+        }
+
+        if (Time.time < proximo) return;
+        proximo = Time.time + 2f;
+
+        string estado;
+        var mruk = MRUK.Instance;
+        if (mruk == null) estado = "MRUK: no esta en la escena";
+        else if (mruk.Rooms == null || mruk.Rooms.Count == 0)
+            estado = "MRUK: esperando sala... (" + Mathf.RoundToInt(Time.time - inicio) + " s)";
+        else
+        {
+            var sala = mruk.GetCurrentRoom() ?? mruk.Rooms[0];
+            bool malla = sala.GlobalMeshAnchor != null;
+            estado = "Sala: " + sala.name + " | anclas " + sala.Anchors.Count + " | malla global " + (malla ? "SI" : "NO");
+        }
+
+        if (texto != null) texto.text = estado;
+        if (estado != ultimo && !estado.StartsWith("MRUK: esperando"))
+        {
+            ultimo = estado;
+            Debug.Log("[Sala] " + estado);
+        }
+        else if (estado.StartsWith("MRUK: esperando") && Mathf.RoundToInt(Time.time - inicio) % 10 == 0)
+            Debug.Log("[Sala] " + estado);
+    }
+}

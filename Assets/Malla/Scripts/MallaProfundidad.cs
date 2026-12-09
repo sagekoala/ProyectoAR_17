@@ -4,53 +4,56 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // Malla roja de la sala construida por nosotros con el sensor de profundidad (sin PC y sin la sala
-// guardada en las gafas). Cada vez que mueves la cabeza lo suficiente lanza una rejilla de rayos
-// contra la profundidad real (RealidadMeta.Rayo), une los impactos vecinos en triangulos y los
-// anade a una malla que se dibuja en alambre rojo (Resources/MallaAlambre). Una tabla de celdas
-// evita repetir triangulos donde ya hay malla.
-// Si las gafas dan su propia malla global (por ejemplo con Link), esta se oculta: ya se ve la de Meta.
+// guardada en las gafas).
+//  1. Al mover la cabeza lanza una rejilla de rayos contra la profundidad real (RealidadMeta.Rayo).
+//  2. Cada impacto se suma a una celda de 10 cm (posicion y normal promediadas). Con muchas
+//     lecturas por celda el ruido del sensor se va; las celdas vistas una sola vez no se dibujan.
+//  3. Cada poco reconstruye la malla: cada celda se une con sus vecinas en el plano de su superficie
+//     (suelo/techo/mesa en XZ, paredes en XY o ZY), lo que da una rejilla regular de triangulos.
+//  4. Se dibuja en alambre rojo (Resources/MallaAlambre).
+// Si las gafas dan su propia malla global (por ejemplo con Link), esta se oculta.
 // Se crea sola al cargar la escena.
 // Log: adb logcat -d Unity:I *:S | Select-String "\[Malla\] profundidad"
 public class MallaProfundidad : MonoBehaviour
 {
-    // Rejilla de rayos por captura (columnas x filas) sobre el campo de vision central.
-    const int Columnas = 24;
-    const int Filas = 18;
-    const float MargenVista = 0.08f;       // fraccion de pantalla que se deja en cada borde
-    const float DistMax = 6f;              // metros
-    const float MovMin = 0.12f;            // metros de cabeza para una nueva captura
-    const float GiroMin = 7f;              // grados de cabeza para una nueva captura
-    const float CeldaTam = 0.12f;          // metros: tamano de la celda anti-repeticion
-    const int MaxTriangulos = 60000;
-    const int TriangulosPorMalla = 20000;  // cada trozo de malla, para no pasar de 65k vertices
+    const int Columnas = 32;
+    const int Filas = 24;
+    const float MargenVista = 0.06f;
+    const float DistMax = 4.5f;            // el sensor es mas ruidoso lejos
+    const float DistMin = 0.25f;
+    const float MovMin = 0.08f;            // metros de cabeza para una nueva captura
+    const float GiroMin = 5f;              // grados de cabeza para una nueva captura
+    const float Celda = 0.10f;             // tamano de la celda (y de los triangulos)
+    const int LecturasMin = 3;             // lecturas para que una celda cuente
+    const int PesoMax = 40;                // la media se va actualizando, sin congelarse
+    const float CadaReconstruccion = 1.0f;
+    const int MaxCeldas = 60000;
+    const int TriangulosPorMalla = 20000;
 
     public static int Triangulos { get; private set; }
     public static string Estado { get; private set; } = "esperando profundidad";
 
-    readonly Vector3[] puntos = new Vector3[Columnas * Filas];
-    readonly bool[] ok = new bool[Columnas * Filas];
-    readonly float[] dist = new float[Columnas * Filas];
-    readonly HashSet<long> celdas = new HashSet<long>();
+    class Vox
+    {
+        public Vector3 pos;      // media de posiciones
+        public Vector3 normal;   // media de normales
+        public int n;
+        public int eje;          // 0 = X (pared), 1 = Y (suelo/techo), 2 = Z (pared)
+    }
 
-    readonly List<Trozo> trozos = new List<Trozo>();
+    readonly Dictionary<long, Vox> celdas = new Dictionary<long, Vox>();
+    readonly List<GameObject> trozos = new List<GameObject>();
+    readonly List<Mesh> mallas = new List<Mesh>();
+    readonly List<Vector3> v = new List<Vector3>();
+    readonly List<Color32> c = new List<Color32>();
+    readonly List<int> t = new List<int>();
+
     Material material;
     Vector3 ultimaPos;
     Quaternion ultimaRot;
-    bool hayCaptura;
-    bool oculta;
-    float proximoLog, proximaComprobacion;
+    bool hayCaptura, sucio, oculta;
+    float proximaReconstruccion, proximoLog, proximaComprobacion;
     int capturas, aciertos, intentos;
-
-    class Trozo
-    {
-        public GameObject go;
-        public Mesh mesh;
-        public readonly List<Vector3> v = new List<Vector3>();
-        public readonly List<Color32> c = new List<Color32>();
-        public readonly List<int> t = new List<int>();
-        public bool sucio;
-        public int Tris => t.Count / 3;
-    }
 
     static readonly Color32 B0 = new Color32(255, 0, 0, 255);
     static readonly Color32 B1 = new Color32(0, 255, 0, 255);
@@ -74,7 +77,6 @@ public class MallaProfundidad : MonoBehaviour
     {
         if (material == null) return;
 
-        // Con la malla global de Meta (Link) no hace falta la nuestra.
         if (Time.unscaledTime >= proximaComprobacion)
         {
             proximaComprobacion = Time.unscaledTime + 1f;
@@ -84,7 +86,7 @@ public class MallaProfundidad : MonoBehaviour
             if (hayMeta != oculta)
             {
                 oculta = hayMeta;
-                foreach (var tr in trozos) tr.go.SetActive(!oculta);
+                foreach (var go in trozos) go.SetActive(!oculta);
                 Debug.Log("[Malla] profundidad: " + (oculta ? "oculta, las gafas dan su malla global" : "visible"));
             }
         }
@@ -94,32 +96,27 @@ public class MallaProfundidad : MonoBehaviour
         if (cam == null) return;
         if (!RealidadMeta.HayRayos) { Estado = "sin profundidad"; return; }
 
-        var t = cam.transform;
-        bool mover = !hayCaptura || Vector3.Distance(t.position, ultimaPos) > MovMin ||
-                     Quaternion.Angle(t.rotation, ultimaRot) > GiroMin;
-        if (mover && Triangulos < MaxTriangulos)
+        var tr = cam.transform;
+        if (!hayCaptura || Vector3.Distance(tr.position, ultimaPos) > MovMin || Quaternion.Angle(tr.rotation, ultimaRot) > GiroMin)
         {
             Capturar(cam);
-            ultimaPos = t.position;
-            ultimaRot = t.rotation;
+            ultimaPos = tr.position;
+            ultimaRot = tr.rotation;
             hayCaptura = true;
         }
 
-        foreach (var tr in trozos)
+        if (sucio && Time.unscaledTime >= proximaReconstruccion)
         {
-            if (!tr.sucio) continue;
-            tr.sucio = false;
-            tr.mesh.SetVertices(tr.v);
-            tr.mesh.SetColors(tr.c);
-            tr.mesh.SetTriangles(tr.t, 0, true);
+            proximaReconstruccion = Time.unscaledTime + CadaReconstruccion;
+            sucio = false;
+            Reconstruir();
         }
 
-        Estado = Triangulos + " triangulos" + (Triangulos >= MaxTriangulos ? " (lleno)" : "");
+        Estado = Triangulos + " triangulos, " + celdas.Count + " celdas";
         if (Time.unscaledTime >= proximoLog)
         {
             proximoLog = Time.unscaledTime + 5f;
-            Debug.Log("[Malla] profundidad: " + Triangulos + " triangulos, capturas " + capturas +
-                      ", aciertos " + aciertos + "/" + intentos);
+            Debug.Log("[Malla] profundidad: " + Estado + ", capturas " + capturas + ", aciertos " + aciertos + "/" + intentos);
         }
     }
 
@@ -128,89 +125,128 @@ public class MallaProfundidad : MonoBehaviour
         capturas++;
         Vector3 origen = cam.transform.position;
         for (int f = 0; f < Filas; f++)
-            for (int c = 0; c < Columnas; c++)
+            for (int col = 0; col < Columnas; col++)
             {
-                int i = f * Columnas + c;
-                float u = Mathf.Lerp(MargenVista, 1f - MargenVista, c / (float)(Columnas - 1));
-                float v = Mathf.Lerp(MargenVista, 1f - MargenVista, f / (float)(Filas - 1));
-                Vector3 dir = cam.ViewportPointToRay(new Vector3(u, v, 0f)).direction;
+                float u = Mathf.Lerp(MargenVista, 1f - MargenVista, col / (float)(Columnas - 1));
+                float w = Mathf.Lerp(MargenVista, 1f - MargenVista, f / (float)(Filas - 1));
+                Vector3 dir = cam.ViewportPointToRay(new Vector3(u, w, 0f)).direction;
                 intentos++;
-                ok[i] = RealidadMeta.Rayo(origen, dir, out puntos[i]);
-                if (ok[i])
-                {
-                    dist[i] = Vector3.Distance(origen, puntos[i]);
-                    if (dist[i] > DistMax || dist[i] < 0.2f) ok[i] = false;
-                    else aciertos++;
-                }
-            }
-
-        // Separacion angular entre rayos vecinos: limita la longitud de arista segun la distancia.
-        float paso = Mathf.Deg2Rad * cam.fieldOfView * (1f - 2f * MargenVista) / (Filas - 1);
-        for (int f = 0; f < Filas - 1; f++)
-            for (int c = 0; c < Columnas - 1; c++)
-            {
-                int a = f * Columnas + c, b = a + 1, d = a + Columnas, e = d + 1;
-                Triangulo(a, d, b, paso);
-                Triangulo(b, d, e, paso);
+                if (!RealidadMeta.Rayo(origen, dir, out Vector3 p, out Vector3 n)) continue;
+                float d = Vector3.Distance(origen, p);
+                if (d > DistMax || d < DistMin) continue;
+                if (n.sqrMagnitude < 0.5f) continue;
+                aciertos++;
+                Sumar(p, n.normalized);
             }
     }
 
-    void Triangulo(int a, int b, int c, float paso)
+    void Sumar(Vector3 p, Vector3 n)
     {
-        if (!ok[a] || !ok[b] || !ok[c]) return;
-        float media = (dist[a] + dist[b] + dist[c]) / 3f;
-        float aristaMax = Mathf.Max(0.08f, media * paso * 3f);
-        Vector3 pa = puntos[a], pb = puntos[b], pc = puntos[c];
-        if ((pa - pb).sqrMagnitude > aristaMax * aristaMax ||
-            (pb - pc).sqrMagnitude > aristaMax * aristaMax ||
-            (pc - pa).sqrMagnitude > aristaMax * aristaMax) return;   // salto de profundidad: no unir
+        long k = Clave(Mathf.FloorToInt(p.x / Celda), Mathf.FloorToInt(p.y / Celda), Mathf.FloorToInt(p.z / Celda));
+        if (!celdas.TryGetValue(k, out var vox))
+        {
+            if (celdas.Count >= MaxCeldas) return;
+            vox = new Vox { pos = p, normal = n, n = 1 };
+            celdas[k] = vox;
+        }
+        else
+        {
+            int peso = Mathf.Min(vox.n, PesoMax);
+            vox.pos = (vox.pos * peso + p) / (peso + 1);
+            vox.normal = (vox.normal * peso + n) / (peso + 1);
+            vox.n++;
+        }
+        Vector3 a = new Vector3(Mathf.Abs(vox.normal.x), Mathf.Abs(vox.normal.y), Mathf.Abs(vox.normal.z));
+        vox.eje = a.y >= a.x && a.y >= a.z ? 1 : (a.x >= a.z ? 0 : 2);
+        if (vox.n == LecturasMin || vox.n > LecturasMin) sucio = true;
+    }
 
-        Vector3 centro = (pa + pb + pc) / 3f;
-        long clave = Celda(centro);
-        if (!celdas.Add(clave)) return;   // ya hay malla aqui
+    static long Clave(int x, int y, int z)
+    {
+        return ((long)(x + 100000) << 40) | ((long)(y + 100000) << 20) | (long)(z + 100000);
+    }
 
-        var tr = TrozoActual();
-        int n = tr.v.Count;
-        tr.v.Add(pa); tr.v.Add(pb); tr.v.Add(pc);
-        tr.c.Add(B0); tr.c.Add(B1); tr.c.Add(B2);
-        tr.t.Add(n); tr.t.Add(n + 1); tr.t.Add(n + 2);
-        tr.sucio = true;
+    // Vecina en el plano de la superficie: misma celda desplazada (du, dv) en los dos ejes del plano,
+    // admitiendo un escalon de una celda en el eje normal (superficies algo inclinadas).
+    Vox Vecina(int x, int y, int z, int eje, int du, int dv)
+    {
+        for (int s = 0; s <= 2; s++)
+        {
+            int dn = s == 0 ? 0 : (s == 1 ? 1 : -1);
+            int nx = x, ny = y, nz = z;
+            if (eje == 1) { nx += du; nz += dv; ny += dn; }
+            else if (eje == 0) { nz += du; ny += dv; nx += dn; }
+            else { nx += du; ny += dv; nz += dn; }
+            if (celdas.TryGetValue(Clave(nx, ny, nz), out var o) && o.n >= LecturasMin && o.eje == eje) return o;
+        }
+        return null;
+    }
+
+    void Reconstruir()
+    {
+        v.Clear(); c.Clear(); t.Clear();
+        int malla = 0;
+        Triangulos = 0;
+        foreach (var kv in celdas)
+        {
+            var a = kv.Value;
+            if (a.n < LecturasMin) continue;
+            long k = kv.Key;
+            int x = (int)((k >> 40) & 0xFFFFF) - 100000;
+            int y = (int)((k >> 20) & 0xFFFFF) - 100000;
+            int z = (int)(k & 0xFFFFF) - 100000;
+            var b = Vecina(x, y, z, a.eje, 1, 0);
+            var d = Vecina(x, y, z, a.eje, 0, 1);
+            var e = Vecina(x, y, z, a.eje, 1, 1);
+            if (b != null && e != null) Tri(a.pos, b.pos, e.pos);
+            if (e != null && d != null) Tri(a.pos, e.pos, d.pos);
+            else if (b != null && d != null && e == null) Tri(a.pos, b.pos, d.pos);
+
+            if (t.Count / 3 >= TriangulosPorMalla) { Volcar(malla++); }
+        }
+        Volcar(malla++);
+        for (int i = malla; i < trozos.Count; i++) trozos[i].SetActive(false);
+    }
+
+    void Tri(Vector3 p0, Vector3 p1, Vector3 p2)
+    {
+        int n = v.Count;
+        v.Add(p0); v.Add(p1); v.Add(p2);
+        c.Add(B0); c.Add(B1); c.Add(B2);
+        t.Add(n); t.Add(n + 1); t.Add(n + 2);
         Triangulos++;
     }
 
-    static long Celda(Vector3 p)
+    void Volcar(int indice)
     {
-        long x = Mathf.FloorToInt(p.x / CeldaTam) + 100000;
-        long y = Mathf.FloorToInt(p.y / CeldaTam) + 100000;
-        long z = Mathf.FloorToInt(p.z / CeldaTam) + 100000;
-        return (x << 40) | (y << 20) | z;
-    }
-
-    Trozo TrozoActual()
-    {
-        if (trozos.Count > 0 && trozos[trozos.Count - 1].Tris < TriangulosPorMalla) return trozos[trozos.Count - 1];
-        var tr = new Trozo();
-        tr.go = new GameObject("MallaProfundidad_" + trozos.Count);
-        tr.go.transform.SetParent(transform, false);
-        tr.mesh = new Mesh { name = tr.go.name, indexFormat = IndexFormat.UInt32 };
-        tr.mesh.MarkDynamic();
-        tr.go.AddComponent<MeshFilter>().sharedMesh = tr.mesh;
-        var r = tr.go.AddComponent<MeshRenderer>();
-        r.sharedMaterial = material;
-        r.shadowCastingMode = ShadowCastingMode.Off;
-        r.receiveShadows = false;
-        tr.go.SetActive(!oculta);
-        trozos.Add(tr);
-        return tr;
+        while (trozos.Count <= indice)
+        {
+            var go = new GameObject("MallaProfundidad_" + trozos.Count);
+            go.transform.SetParent(transform, false);
+            var m = new Mesh { name = go.name, indexFormat = IndexFormat.UInt32 };
+            m.MarkDynamic();
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            trozos.Add(go);
+            mallas.Add(m);
+        }
+        var mesh = mallas[indice];
+        mesh.Clear();
+        mesh.SetVertices(v);
+        mesh.SetColors(c);
+        mesh.SetTriangles(t, 0, true);
+        trozos[indice].SetActive(!oculta);
+        v.Clear(); c.Clear(); t.Clear();
     }
 
     // Borra la malla (para volver a escanear).
     public void Borrar()
     {
-        foreach (var tr in trozos) Destroy(tr.go);
-        trozos.Clear();
         celdas.Clear();
-        Triangulos = 0;
+        sucio = true;
         hayCaptura = false;
     }
 }

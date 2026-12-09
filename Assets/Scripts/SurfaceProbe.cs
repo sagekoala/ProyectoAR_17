@@ -1,29 +1,22 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.XR.ARFoundation;
-using UnityEngine.XR.ARSubsystems;
 using UnityEngine.XR.Hands;
-using Unity.XR.CoreUtils;
 
 // Prueba de superficies sin usar el modelo de escena de Meta.
-// Lanza un rayo desde la mirada contra la profundidad del entorno y marca el punto de impacto.
+// Lanza un rayo desde la mirada (o el indice derecho) contra la profundidad del entorno
+// (RealidadMeta / EnvironmentRaycastManager) y marca el punto de impacto.
 // Color segun la normal: verde = horizontal hacia arriba (suelo/mesa), blanco = techo, cian = pared.
 // Se crea sola al cargar la escena.
 public class SurfaceProbe : MonoBehaviour
 {
-    ARRaycastManager rayos;
-    AROcclusionManager oclusion;
     Transform marca;
     TextMeshPro texto;
     TextMeshPro puntoTexto;
-    readonly List<ARRaycastHit> impactos = new List<ARRaycastHit>();
     float proximoLog;
     int intentos;
     int aciertos;
     Vector3 normalSuave;
-    XRHandSubsystem manos;
-    XROrigin origenXR;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
@@ -35,19 +28,8 @@ public class SurfaceProbe : MonoBehaviour
 
     void Update()
     {
-        if (rayos == null)
-        {
-            rayos = FindAnyObjectByType<ARRaycastManager>();
-            if (rayos == null)
-            {
-                var planos = FindAnyObjectByType<ARPlaneManager>();
-                if (planos != null) rayos = planos.gameObject.AddComponent<ARRaycastManager>();
-            }
-        }
-        if (oclusion == null) oclusion = FindAnyObjectByType<AROcclusionManager>();
-
         var cam = Camera.main;
-        if (rayos == null || cam == null) return;
+        if (cam == null) return;
 
         if (marca == null) CrearMarca();
 
@@ -107,13 +89,7 @@ public class SurfaceProbe : MonoBehaviour
         if (Time.unscaledTime >= proximoLog)
         {
             proximoLog = Time.unscaledTime + 3f;
-            string occ = oclusion == null ? "sinManager" :
-                "manager=" + (oclusion.enabled ? "on" : "off") +
-                " subsistema=" + (oclusion.subsystem == null ? "null" : (oclusion.subsystem.running ? "corriendo" : "parado")) +
-                " modo=" + oclusion.currentEnvironmentDepthMode;
-            Debug.Log("[AR] sonda: aciertos=" + aciertos + "/" + intentos +
-                " rayos_manager=" + (rayos.subsystem == null ? "SUBSISTEMA=null" : (rayos.subsystem.running ? "corriendo" : "parado")) +
-                " | oclusion " + occ);
+            Debug.Log("[AR] sonda: aciertos=" + aciertos + "/" + intentos + " rayos=" + RealidadMeta.HayRayos);
         }
     }
 
@@ -124,27 +100,15 @@ public class SurfaceProbe : MonoBehaviour
         dir = Vector3.forward;
         pellizco = false;
 
-        if (manos == null)
-        {
-            var lista = new List<XRHandSubsystem>();
-            SubsystemManager.GetSubsystems(lista);
-            if (lista.Count > 0) manos = lista[0];
-        }
-        if (manos == null || !manos.running) return false;
-        if (origenXR == null) origenXR = FindAnyObjectByType<XROrigin>();
-        if (origenXR == null) return false;
+        var manos = RealidadMeta.Manos();
+        if (manos == null) return false;
 
         var mano = manos.rightHand;
         if (!mano.isTracked) return false;
 
-        if (!mano.GetJoint(XRHandJointID.IndexTip).TryGetPose(out Pose punta)) return false;
-        if (!mano.GetJoint(XRHandJointID.IndexProximal).TryGetPose(out Pose baseDedo)) return false;
-        if (!mano.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out Pose pulgar)) return false;
-
-        var t = origenXR.transform;
-        Vector3 pPunta = t.TransformPoint(punta.position);
-        Vector3 pBase = t.TransformPoint(baseDedo.position);
-        Vector3 pPulgar = t.TransformPoint(pulgar.position);
+        if (!RealidadMeta.Articulacion(mano, XRHandJointID.IndexTip, out Vector3 pPunta)) return false;
+        if (!RealidadMeta.Articulacion(mano, XRHandJointID.IndexProximal, out Vector3 pBase)) return false;
+        if (!RealidadMeta.Articulacion(mano, XRHandJointID.ThumbTip, out Vector3 pPulgar)) return false;
 
         origen = pPunta;
         dir = (pPunta - pBase).normalized;
@@ -156,13 +120,11 @@ public class SurfaceProbe : MonoBehaviour
     {
         pose = default;
         distancia = 0f;
-        if (rayos.Raycast(new Ray(origen, dir), impactos, TrackableType.Depth) && impactos.Count > 0)
-        {
-            pose = impactos[0].pose;
-            distancia = impactos[0].distance;
-            return true;
-        }
-        return false;
+        if (!RealidadMeta.Rayo(origen, dir, out Vector3 punto, out Vector3 normal)) return false;
+        // Pose con +Y = normal de Meta, para que 'pose.up' siga siendo la normal del impacto.
+        pose = new Pose(punto, normal.sqrMagnitude > 1e-6f ? Quaternion.FromToRotation(Vector3.up, normal) : Quaternion.identity);
+        distancia = Vector3.Distance(origen, punto);
+        return true;
     }
 
     void CrearMarca()

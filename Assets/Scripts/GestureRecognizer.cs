@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Hands;
-using Unity.XR.CoreUtils;
 
 public enum Gesto { Ninguno, Pellizco, Tijeras, Palma, Dorso, Puno, PulgarArriba }
 
@@ -29,8 +28,6 @@ public class GestureRecognizer : MonoBehaviour
     const float UmbralPellizco = 0.03f;
     const float RatioEstirado = 1.5f;
 
-    XRHandSubsystem manos;
-    XROrigin origenXR;
     TextMeshPro hud;
 
     Gesto candDer, candIzq;
@@ -47,16 +44,10 @@ public class GestureRecognizer : MonoBehaviour
 
     void Update()
     {
-        if (manos == null)
-        {
-            var lista = new List<XRHandSubsystem>();
-            SubsystemManager.GetSubsystems(lista);
-            if (lista.Count > 0) manos = lista[0];
-        }
-        if (origenXR == null) origenXR = FindAnyObjectByType<XROrigin>();
+        var manos = RealidadMeta.Manos();
         var cam = Camera.main;
 
-        if (manos != null && manos.running && origenXR != null && cam != null)
+        if (manos != null && cam != null)
         {
             Procesar(manos.rightHand, true, cam, ref candDer, ref desdeDer, ref infoDer);
             Procesar(manos.leftHand, false, cam, ref candIzq, ref desdeIzq, ref infoIzq);
@@ -87,10 +78,7 @@ public class GestureRecognizer : MonoBehaviour
 
     bool Punto(XRHand mano, XRHandJointID id, out Vector3 p)
     {
-        p = Vector3.zero;
-        if (!mano.GetJoint(id).TryGetPose(out Pose pose)) return false;
-        p = origenXR.transform.TransformPoint(pose.position);
-        return true;
+        return RealidadMeta.Articulacion(mano, id, out p);
     }
 
     static bool Estirado(Vector3 nudillo, Vector3 punta, Vector3 muneca)

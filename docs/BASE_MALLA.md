@@ -23,8 +23,23 @@ Rama de base para el juego. Escena `Assets/Scenes/MallaLink.unity` con:
 
 `EstadoSala.cs` escribe delante de la vista (texto amarillo) y en el log si ha llegado la sala y la malla global.
 
-Los scripts del juego estan aparcados en `Assets/Scripts~` (Unity ignora las carpetas que acaban en `~`).
-Se vuelven a meter cuando la base funcione.
+## Juego sobre el SDK de Meta
+
+Los scripts del juego vuelven a estar en `Assets/Scripts` y ya no usan AR Foundation. Todo lo
+especifico de Meta esta en `Assets/Scripts/RealidadMeta.cs`:
+
+| Antes (AR Foundation) | Ahora (Meta) |
+|---|---|
+| `ARRaycastManager` + `TrackableType.Depth` | `EnvironmentRaycastManager` de MRUK (se crea solo si no esta en la escena; espera al permiso de escena) |
+| `XROrigin` para pasar las manos a coordenadas de mundo | `OVRCameraRig.GetTrackingSpace()` (las articulaciones siguen viniendo de XR Hands) |
+| Tipo de superficie solo por la normal | Igual, pero si las gafas dan la sala (MRUK, `IsLocal`) manda la etiqueta del ancla mas cercana (FLOOR, CEILING, WALL_FACE, TABLE...) |
+| `ScenePermissionRequester`, `SceneDebugView` | Quitados: el permiso lo piden `OVRManager`/MRUK y el estado de la sala lo muestra `EstadoSala` |
+
+Que mirar en el log (`adb logcat -d Unity:I *:S`):
+- `[Meta] EnvironmentRaycastManager creado` y luego `[AR] semilla: ... rayos=True`.
+- `[Meta] XR Hands: ...` (aviso) -> las manos no llegan por XR Hands: comprobar que en OpenXR (Android)
+  sigue activo **Hand Tracking Subsystem**.
+- `[AR] semilla: ATERRIZO en Pared ... sala=WALL_FACE` -> el tipo viene de la sala escaneada.
 
 ## Configuracion que importa
 

@@ -1,7 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.XR.ARFoundation;
-using UnityEngine.XR.ARSubsystems;
 
 // Cambia la propiedad de la superficie que miras: mira una superficie y haz pulgar arriba
 // (con cualquier mano). Cicla Bonsai -> Enredadera -> Roca. Se crea sola al cargar la escena.
@@ -9,8 +7,6 @@ public class ControlSuperficies : MonoBehaviour
 {
     const float Espera = 0.8f;
 
-    ARRaycastManager rayos;
-    readonly List<ARRaycastHit> impactos = new List<ARRaycastHit>();
     float ultimo = -10f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -31,12 +27,10 @@ public class ControlSuperficies : MonoBehaviour
 
         var cam = Camera.main;
         if (cam == null) return;
-        if (rayos == null) rayos = FindAnyObjectByType<ARRaycastManager>();
-        if (rayos == null) return;
-
         if (!Mirar(cam, out Vector3 punto, out Vector3 n)) return;
 
         string tipo = PropiedadesSuperficie.TipoSegunNormal(n, punto);
+        RealidadMeta.AjustarConSala(ref tipo, ref n, punto, cam.transform.position);
         string id = PropiedadesSuperficie.Id(tipo, n, punto);
         var nueva = PropiedadesSuperficie.Ciclar(id);
         ultimo = Time.time;
@@ -77,12 +71,6 @@ public class ControlSuperficies : MonoBehaviour
 
     bool Tocar(Vector3 origen, Vector3 dir, out Vector3 punto)
     {
-        punto = Vector3.zero;
-        if (rayos.Raycast(new Ray(origen, dir), impactos, TrackableType.Depth) && impactos.Count > 0)
-        {
-            punto = impactos[0].pose.position;
-            return true;
-        }
-        return false;
+        return RealidadMeta.Rayo(origen, dir, out punto);
     }
 }

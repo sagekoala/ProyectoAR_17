@@ -1,14 +1,11 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.XR.ARFoundation;
-using UnityEngine.XR.ARSubsystems;
 using UnityEngine.XR.Hands;
-using Unity.XR.CoreUtils;
 
 // Lanzar semillas con la mano derecha: pellizco = coger, soltar el pellizco = lanzar.
 // La semilla vuela con gravedad y choca con la habitacion real usando rayos de profundidad
-// (no hay colliders de la habitacion). Al chocar se queda en la superficie y se muestra su tipo.
+// del SDK de Meta (ver RealidadMeta; no hay colliders de la habitacion). Al chocar se queda en la superficie y se muestra su tipo.
 // Se crea sola al cargar la escena.
 public class SeedThrower : MonoBehaviour
 {
@@ -28,9 +25,6 @@ public class SeedThrower : MonoBehaviour
         public Vector3 inicio;
     }
 
-    ARRaycastManager rayos;
-    XRHandSubsystem manos;
-    XROrigin origenXR;
     Material material;
     bool materialBuscado;
 
@@ -42,7 +36,6 @@ public class SeedThrower : MonoBehaviour
     bool agarrando;
     readonly List<Semilla> vuelo = new List<Semilla>();
     readonly Queue<Transform> aterrizadas = new Queue<Transform>();
-    readonly List<ARRaycastHit> impactos = new List<ARRaycastHit>();
     readonly List<float> histT = new List<float>();
     readonly List<Vector3> histP = new List<Vector3>();
 
@@ -56,8 +49,6 @@ public class SeedThrower : MonoBehaviour
 
     void Update()
     {
-        if (rayos == null) rayos = FindAnyObjectByType<ARRaycastManager>();
-
         bool hayMano = LeerMano(out Vector3 punto, out float dist);
         if (hayMano && dist < distMin) distMin = dist;
         if (Time.unscaledTime >= proximoLog)
@@ -65,7 +56,7 @@ public class SeedThrower : MonoBehaviour
             proximoLog = Time.unscaledTime + 2f;
             Debug.Log("[AR] semilla: mano=" + (hayMano ? "si" : "no") + " dist=" + dist.ToString("0.000") +
                 " distMin=" + distMin.ToString("0.000") + " agarrando=" + agarrando +
-                " lanzadas=" + lanzadas + " aterrizadas=" + aterrizadasTotal + " rayos=" + (rayos != null));
+                " lanzadas=" + lanzadas + " aterrizadas=" + aterrizadasTotal + " rayos=" + RealidadMeta.HayRayos);
             distMin = 1f;
         }
 
@@ -116,24 +107,14 @@ public class SeedThrower : MonoBehaviour
         punto = Vector3.zero;
         dist = 1f;
 
-        if (manos == null)
-        {
-            var lista = new List<XRHandSubsystem>();
-            SubsystemManager.GetSubsystems(lista);
-            if (lista.Count > 0) manos = lista[0];
-        }
-        if (manos == null || !manos.running) return false;
-        if (origenXR == null) origenXR = FindAnyObjectByType<XROrigin>();
-        if (origenXR == null) return false;
+        var manos = RealidadMeta.Manos();
+        if (manos == null) return false;
 
         var mano = manos.rightHand;
         if (!mano.isTracked) return false;
-        if (!mano.GetJoint(XRHandJointID.IndexTip).TryGetPose(out Pose indice)) return false;
-        if (!mano.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out Pose pulgar)) return false;
+        if (!RealidadMeta.Articulacion(mano, XRHandJointID.IndexTip, out Vector3 a)) return false;
+        if (!RealidadMeta.Articulacion(mano, XRHandJointID.ThumbTip, out Vector3 b)) return false;
 
-        var t = origenXR.transform;
-        Vector3 a = t.TransformPoint(indice.position);
-        Vector3 b = t.TransformPoint(pulgar.position);
         punto = (a + b) * 0.5f;
         dist = Vector3.Distance(a, b);
         return true;
@@ -190,7 +171,7 @@ public class SeedThrower : MonoBehaviour
             bool choco = false;
             Vector3 puntoChoque = Vector3.zero;
             bool lejosDeMano = Vector3.Distance(next, s.inicio) > 0.3f && s.edad > 0.1f;
-            if (cam != null && rayos != null && lejosDeMano)
+            if (cam != null && lejosDeMano)
             {
                 Vector3 cabeza = cam.transform.position;
                 Vector3 haciaSemilla = next - cabeza;
@@ -239,6 +220,14 @@ public class SeedThrower : MonoBehaviour
             else if (n.y < -0.5f) { tipo = "Techo"; color = Color.magenta; }
             else { tipo = "Pared"; color = Color.cyan; }
             detalle = "n.y=" + n.y.ToString("0.00") + " y=" + punto.y.ToString("0.00");
+        }
+
+        // Si las gafas dan la sala escaneada (MRUK), manda su etiqueta (pared, mesa...) sobre la normal.
+        string etiqueta = cam != null ? RealidadMeta.AjustarConSala(ref tipo, ref n, punto, cam.transform.position) : null;
+        if (etiqueta != null)
+        {
+            color = ColorDeTipo(tipo);
+            detalle += " sala=" + etiqueta;
         }
 
         Debug.Log("[AR] semilla: ATERRIZO en " + tipo + " " + detalle + " camY=" + (cam != null ? cam.transform.position.y.ToString("0.00") : "?"));
@@ -307,7 +296,6 @@ public class SeedThrower : MonoBehaviour
     bool NormalDesde(Camera cam, Vector3 objetivo, out Vector3 normal)
     {
         normal = Vector3.up;
-        if (rayos == null) return false;
 
         Vector3 origen = cam.transform.position;
         Vector3 dir = (objetivo - origen).normalized;
@@ -334,13 +322,18 @@ public class SeedThrower : MonoBehaviour
 
     bool Punto(Vector3 origen, Vector3 dir, out Vector3 punto)
     {
-        punto = Vector3.zero;
-        if (rayos.Raycast(new Ray(origen, dir), impactos, TrackableType.Depth) && impactos.Count > 0)
+        return RealidadMeta.Rayo(origen, dir, out punto);
+    }
+
+    static Color ColorDeTipo(string tipo)
+    {
+        switch (tipo)
         {
-            punto = impactos[0].pose.position;
-            return true;
+            case "Suelo": return Color.green;
+            case "Mesa": return Color.yellow;
+            case "Techo": return Color.magenta;
+            default: return Color.cyan;
         }
-        return false;
     }
 
     Transform CrearSemilla()

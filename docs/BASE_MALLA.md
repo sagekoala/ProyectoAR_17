@@ -10,6 +10,15 @@ proyecto con el paquete MRUK ya importado (mensaje `[Malla] Effect Mesh configur
 consola). Si no sale: menu **Proyecto > Configurar malla MRUK (Wireframe)**. Comprobar en el Inspector del
 EffectMesh que Mesh Material = Wireframe antes de hacer la build.
 
+**Si las gafas dan la sala pero sin malla global** (`malla global NO` pero paredes y techo bien):
+- La malla global solo existe si el espacio guardado en las gafas la tiene. Rehacer en las gafas
+  *Configuracion > Espacio fisico > Configuracion del espacio* con el escaneo automatico (caminar mirando
+  paredes, suelo, techo y muebles), no dibujando las paredes a mano.
+- Mientras tanto, `Assets/Malla/Scripts/MallaRespaldo.cs` crea solo un segundo Effect Mesh que dibuja paredes,
+  suelo, techo y muebles de la sala de las gafas con la rejilla roja (`Assets/Resources/MallaRespaldo.mat`,
+  shader `ProyectoAR/MallaRombos`). No hace nada si hay malla global ni con la sala de ejemplo.
+  Log: `[Malla] respaldo: ...`.
+
 ---
 
 

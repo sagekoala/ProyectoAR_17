@@ -85,13 +85,21 @@ public static class RealidadMeta
         return ok ? manos : null;
     }
 
+    // TrackingSpace del OVRCameraRig de la escena (se busca una vez y se guarda).
+    static OVRCameraRig rig;
+    static Transform EspacioSeguimiento()
+    {
+        if (rig == null) rig = Object.FindAnyObjectByType<OVRCameraRig>();
+        return rig != null ? rig.trackingSpace : null;
+    }
+
     // Posicion en el mundo de una articulacion. XR Hands da las poses relativas al espacio de
     // seguimiento; en el rig de Meta ese espacio es OVRCameraRig/TrackingSpace.
     public static bool Articulacion(XRHand mano, XRHandJointID id, out Vector3 p)
     {
         p = Vector3.zero;
         if (!mano.GetJoint(id).TryGetPose(out Pose pose)) return false;
-        var espacio = OVRCameraRig.GetTrackingSpace();
+        var espacio = EspacioSeguimiento();
         p = espacio != null ? espacio.TransformPoint(pose.position) : pose.position;
         return true;
     }

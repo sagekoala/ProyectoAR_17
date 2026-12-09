@@ -7,7 +7,8 @@ using UnityEngine;
 // de las gafas no es exactamente el de la captura por Link.
 // Cada poco lanza rayos desde la cabeza: cada rayo da un punto real (profundidad) y el punto donde
 // corta la malla guardada (su collider). Con muchos pares calcula el giro (alrededor del eje vertical)
-// y el desplazamiento que mejor los junta, y mueve la sala poco a poco. Repite hasta que encaja.
+// y el desplazamiento que mejor los junta, y mueve el rig de la camara (la inversa) poco a poco,
+// sin tocar la sala. Repite hasta que encaja.
 // Solo actua con salas que no vienen de las gafas (la guardada); con Link no hace nada.
 // Se crea sola al cargar la escena.
 // Log: [Malla] alineacion
@@ -127,8 +128,12 @@ public class AlinearSala : MonoBehaviour
         float giro = -Mathf.Atan2(b, a) * Mathf.Rad2Deg * Amortiguacion;   // grados alrededor de Y
         Vector3 mov = (cd - cs) * Amortiguacion;
 
-        sala.RotateAround(cs, Vector3.up, giro);
-        sala.position += mov;
+        // No se mueve la sala (MRUK no lo permite): se mueve el rig de la camara con la transformacion
+        // inversa, como hace el bloqueo de mundo de MRUK. Asi la sala, las manos y las plantas cuadran.
+        var rig = Object.FindAnyObjectByType<OVRCameraRig>();
+        if (rig == null) { origen.Clear(); destino.Clear(); return; }
+        rig.transform.position -= mov;
+        rig.transform.RotateAround(cs, Vector3.up, -giro);
         ajustes++;
         giroTotal += giro;
         movTotal += mov;

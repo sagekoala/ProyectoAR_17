@@ -28,7 +28,7 @@ public class EstadoSala : MonoBehaviour
         texto.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         t.GetComponent<MeshRenderer>().sharedMaterial = texto.font.material;
         texto.fontSize = 48;
-        texto.characterSize = 0.006f;
+        texto.characterSize = 0.0045f;
         texto.anchor = TextAnchor.MiddleCenter;
         texto.alignment = TextAlignment.Center;
         texto.color = Color.yellow;
@@ -56,7 +56,21 @@ public class EstadoSala : MonoBehaviour
         {
             var sala = mruk.GetCurrentRoom() ?? mruk.Rooms[0];
             bool malla = sala.GlobalMeshAnchor != null;
-            estado = "Sala: " + sala.name + " | anclas " + sala.Anchors.Count + " | malla global " + (malla ? "SI" : "NO");
+            // cuenta las anclas por tipo, para ver si las gafas dan la malla global (GLOBAL_MESH)
+            var tipos = new System.Collections.Generic.SortedDictionary<string, int>();
+            foreach (var a in sala.Anchors)
+            {
+                if (a == null) continue;
+                string t = a.Label.ToString();
+                tipos[t] = tipos.TryGetValue(t, out int c) ? c + 1 : 1;
+            }
+            var lista = new System.Text.StringBuilder();
+            foreach (var kv in tipos) lista.Append(kv.Key).Append(" x").Append(kv.Value).Append("\n");
+            int triangulos = 0;
+            if (malla && sala.GlobalMeshAnchor.GlobalMesh != null) triangulos = sala.GlobalMeshAnchor.GlobalMesh.triangles.Length / 3;
+            estado = "Sala: " + sala.name + (sala.IsLocal ? " (de las gafas)" : " (de ejemplo)") +
+                     "\nanclas " + sala.Anchors.Count + " | malla global " + (malla ? "SI, " + triangulos + " triangulos" : "NO") +
+                     "\n" + lista;
         }
 
         if (texto != null) texto.text = estado;

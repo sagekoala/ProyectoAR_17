@@ -73,6 +73,7 @@ public class EstadoSala : MonoBehaviour
                      "\n" + lista;
         }
 
+        estado += "\nrespaldo rojo: " + MallaRespaldo.Estado;
         if (texto != null) texto.text = estado;
         if (estado != ultimo && !estado.StartsWith("MRUK: esperando"))
         {

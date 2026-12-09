@@ -23,6 +23,9 @@ public class MallaRespaldo : MonoBehaviour
 
     bool creada;
 
+    // Que ha decidido el respaldo; EstadoSala lo muestra en el texto amarillo.
+    public static string Estado { get; private set; } = "esperando sala";
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
     {
@@ -35,7 +38,7 @@ public class MallaRespaldo : MonoBehaviour
     {
         if (MRUK.Instance == null)
         {
-            Debug.LogWarning("[Malla] respaldo: no hay MRUK en la escena");
+            Poner("no hay MRUK en la escena", true);
             return;
         }
         // Si la sala ya esta cargada, se llama en el acto.
@@ -57,32 +60,53 @@ public class MallaRespaldo : MonoBehaviour
 
         if (!sala.IsLocal)
         {
-            Debug.Log("[Malla] respaldo: la sala es de ejemplo, no se dibuja");
+            Poner("NO (la sala es de ejemplo, no la de las gafas)", false);
             return;
         }
         if (sala.GlobalMeshAnchor != null)
         {
-            Debug.Log("[Malla] respaldo: hay malla global, no hace falta");
+            Poner("no hace falta (hay malla global)", false);
             return;
         }
 
         var material = Resources.Load<Material>(RutaMaterial);
         if (material == null)
         {
-            Debug.LogWarning("[Malla] respaldo: falta Resources/" + RutaMaterial + ".mat");
+            Poner("NO (falta Resources/" + RutaMaterial + ".mat)", true);
             return;
         }
 
-        // Los campos se ponen antes de su Start (el frame siguiente): ahi se registra en MRUK y,
-        // como la sala ya esta cargada, crea la malla de la sala actual en el acto.
+        // SpawnOnStart = None y CreateMesh(sala) a mano: en modo "sala actual" el Effect Mesh usa
+        // GetCurrentRoom(), que es null si las gafas no se ven dentro de la sala, y entonces no dibuja nada.
         var go = new GameObject("EffectMesh - Respaldo (paredes y muebles)");
         go.transform.SetParent(transform, false);
         var malla = go.AddComponent<EffectMesh>();
-        malla.SpawnOnStart = MRUK.RoomFilter.CurrentRoomOnly;
+        malla.SpawnOnStart = MRUK.RoomFilter.None;
         malla.MeshMaterial = material;
         malla.Labels = Superficies;
         malla.Colliders = false; // el juego choca con la profundidad, no con colliders
         creada = true;
-        Debug.Log("[Malla] respaldo: sin malla global, se dibujan paredes, suelo, techo y muebles en rojo");
+        try
+        {
+            malla.CreateMesh(sala);
+        }
+        catch (System.Exception e)
+        {
+            Poner("ERROR al crear la malla: " + e.Message, true);
+            Debug.LogException(e);
+            return;
+        }
+
+        int piezas = 0;
+        foreach (var ancla in sala.Anchors)
+            if (ancla != null && ancla.HasAnyLabel(Superficies)) piezas++;
+        Poner("SI, rejilla roja en " + piezas + " superficies de la sala", false);
+    }
+
+    static void Poner(string estado, bool aviso)
+    {
+        Estado = estado;
+        if (aviso) Debug.LogWarning("[Malla] respaldo: " + estado);
+        else Debug.Log("[Malla] respaldo: " + estado);
     }
 }

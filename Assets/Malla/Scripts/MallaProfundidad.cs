@@ -82,7 +82,7 @@ public class MallaProfundidad : MonoBehaviour
             proximaComprobacion = Time.unscaledTime + 1f;
             var mruk = MRUK.Instance;
             var sala = mruk != null && mruk.Rooms != null && mruk.Rooms.Count > 0 ? (mruk.GetCurrentRoom() ?? mruk.Rooms[0]) : null;
-            bool hayMeta = sala != null && sala.IsLocal && sala.GlobalMeshAnchor != null;
+            bool hayMeta = sala != null && sala.GlobalMeshAnchor != null;
             if (hayMeta != oculta)
             {
                 oculta = hayMeta;

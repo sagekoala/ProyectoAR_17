@@ -68,7 +68,7 @@ public class EstadoSala : MonoBehaviour
             foreach (var kv in tipos) lista.Append(kv.Key).Append(" x").Append(kv.Value).Append("\n");
             int triangulos = 0;
             if (malla && sala.GlobalMeshAnchor.GlobalMesh != null) triangulos = sala.GlobalMeshAnchor.GlobalMesh.triangles.Length / 3;
-            estado = "Sala: " + sala.name + (sala.IsLocal ? " (de las gafas)" : " (de ejemplo)") +
+            estado = "Sala: " + sala.name + (sala.IsLocal ? " (de las gafas)" : (malla ? " (guardada)" : " (de ejemplo)")) +
                      "\nanclas " + sala.Anchors.Count + " | malla global " + (malla ? "SI, " + triangulos + " triangulos" : "NO") +
                      "\n" + lista;
         }

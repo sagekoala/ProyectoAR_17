@@ -7,6 +7,24 @@ using UnityEngine;
 public class EstadoSala : MonoBehaviour
 {
     TextMesh texto;
+    bool pedida;
+    static string respuestaGafas = "";
+
+    async void PedirSala(MRUK mruk)
+    {
+        respuestaGafas = "pidiendo sala a las gafas...";
+        Debug.Log("[Sala] pidiendo sala a las gafas (LoadSceneFromDevice)");
+        try
+        {
+            var resultado = await mruk.LoadSceneFromDevice();
+            respuestaGafas = "respuesta gafas: " + resultado;
+        }
+        catch (System.Exception e)
+        {
+            respuestaGafas = "respuesta gafas: error " + e.GetType().Name + " " + e.Message;
+        }
+        Debug.Log("[Sala] " + respuestaGafas);
+    }
     string ultimo = "";
     float proximo;
     float inicio;
@@ -49,6 +67,13 @@ public class EstadoSala : MonoBehaviour
 
         string estado;
         var mruk = MRUK.Instance;
+        // Si tras 10 s no hay sala, se la pide a las gafas directamente una vez y se muestra la respuesta.
+        if (mruk != null && (mruk.Rooms == null || mruk.Rooms.Count == 0) && !pedida && Time.time - inicio > 10f)
+        {
+            pedida = true;
+            PedirSala(mruk);
+        }
+
         if (mruk == null) estado = "MRUK: no esta en la escena";
         else if (mruk.Rooms == null || mruk.Rooms.Count == 0)
             estado = "MRUK: esperando sala... (" + Mathf.RoundToInt(Time.time - inicio) + " s)";
@@ -73,6 +98,7 @@ public class EstadoSala : MonoBehaviour
                      "\n" + lista;
         }
 
+        if (respuestaGafas.Length > 0) estado += "\n" + respuestaGafas;
         estado += "\nrespaldo rojo: " + MallaRespaldo.Estado;
         estado += "\nmalla profundidad: " + MallaProfundidad.Estado;
         estado += "\nalineacion: " + AlinearSala.Estado;

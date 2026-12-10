@@ -1,10 +1,11 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 // Sed de una planta. Cuando la planta ha crecido, su agua va bajando; a partir de la mitad se va
 // poniendo marron y al llegar a 0 se seca para siempre (marron oscuro, ya no se puede regar).
 // Se riega con Sed.Regar (lo llama Regadera con el gesto de regar).
-// Bonsai y Enredadera anaden este componente al plantarse.
+// Bonsai y Enredadera anaden este componente al plantarse. Partida usa SeHaSecado, Pausada y QuitarTodas.
 // Log: [AR] planta
 public class Sed : MonoBehaviour
 {
@@ -19,6 +20,11 @@ public class Sed : MonoBehaviour
     static readonly Color ColorMuerta = new Color(0.22f, 0.14f, 0.06f);
     static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
     static readonly List<Sed> todas = new List<Sed>();
+
+    // Con la partida terminada las plantas dejan de gastar agua.
+    public static bool Pausada { get; set; }
+    public static event Action SeHaSecado;
+    public static int Total => todas.Count;
 
     public float Agua { get; private set; } = 1f;
     public bool EstaSeca { get; private set; }
@@ -47,6 +53,12 @@ public class Sed : MonoBehaviour
             foreach (var s in todas) if (s.EstaSeca) n++;
             return n;
         }
+    }
+
+    public static void QuitarTodas()
+    {
+        foreach (var s in todas.ToArray()) Destroy(s.gameObject);
+        todas.Clear();
     }
 
     // Riega las plantas vivas que caen dentro del chorro (cono desde 'origen' hacia 'direccion').
@@ -96,7 +108,7 @@ public class Sed : MonoBehaviour
 
     void Update()
     {
-        if (EstaSeca) return;
+        if (EstaSeca || Pausada) return;
 
         if (Time.time - nacio > EsperaInicial)
             Agua = Mathf.Max(0f, Agua - Time.deltaTime / SegundosHastaSeca);
@@ -106,6 +118,7 @@ public class Sed : MonoBehaviour
             EstaSeca = true;
             Pintar(1f, ColorMuerta);
             Debug.Log("[AR] planta: " + name + " se ha secado (vivas " + Vivas + ", secas " + Secas + ")");
+            SeHaSecado?.Invoke();
             return;
         }
 

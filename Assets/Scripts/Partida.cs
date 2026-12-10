@@ -1,0 +1,133 @@
+using TMPro;
+using UnityEngine;
+
+// Partida: mantener vivas las plantas regandolas.
+//  - El tiempo empieza a contar cuando aparece la primera planta.
+//  - Si se secan MaxSecas plantas, se acaba: las plantas dejan de gastar agua y no se pueden coger
+//    semillas. Se muestra cuanto has aguantado y el maximo de plantas vivas a la vez.
+//  - Para volver a jugar: mira tu palma (gesto Palma) durante SegundosReiniciar.
+// Marcador arriba en el centro de la vista. Se crea sola al cargar la escena.
+// Log: [AR] partida
+public class Partida : MonoBehaviour
+{
+    public const int MaxSecas = 3;
+    const float SegundosReiniciar = 1.5f;
+
+    public static bool Terminada { get; private set; }
+
+    TextMeshPro marcador;
+    int secas;
+    bool empezada;
+    float inicio;
+    float aguantado;
+    int maxVivas;
+    float palmaDesde = -1f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Create()
+    {
+        var go = new GameObject("Partida");
+        DontDestroyOnLoad(go);
+        go.AddComponent<Partida>();
+    }
+
+    void OnEnable() { Sed.SeHaSecado += AlSecarse; }
+    void OnDisable() { Sed.SeHaSecado -= AlSecarse; }
+
+    void AlSecarse()
+    {
+        if (Terminada) return;
+        secas++;
+        Debug.Log("[AR] partida: planta seca " + secas + "/" + MaxSecas);
+        if (secas >= MaxSecas) Terminar();
+    }
+
+    void Terminar()
+    {
+        Terminada = true;
+        Sed.Pausada = true;
+        aguantado = Time.time - inicio;
+        Debug.Log("[AR] partida: FIN, aguantado " + Reloj(aguantado) + ", max vivas " + maxVivas);
+    }
+
+    void Reiniciar()
+    {
+        Sed.QuitarTodas();
+        Sed.Pausada = false;
+        Terminada = false;
+        empezada = false;
+        secas = 0;
+        maxVivas = 0;
+        palmaDesde = -1f;
+        Debug.Log("[AR] partida: nueva partida");
+    }
+
+    void Update()
+    {
+        if (!empezada && Sed.Total > 0)
+        {
+            empezada = true;
+            inicio = Time.time;
+            Debug.Log("[AR] partida: empieza");
+        }
+        if (empezada && !Terminada) maxVivas = Mathf.Max(maxVivas, Sed.Vivas);
+
+        if (Terminada) ComprobarReinicio();
+
+        Pintar();
+    }
+
+    void ComprobarReinicio()
+    {
+        bool palma = GestureRecognizer.Derecha == Gesto.Palma || GestureRecognizer.Izquierda == Gesto.Palma;
+        if (!palma) { palmaDesde = -1f; return; }
+        if (palmaDesde < 0f) palmaDesde = Time.time;
+        if (Time.time - palmaDesde >= SegundosReiniciar) Reiniciar();
+    }
+
+    void Pintar()
+    {
+        var cam = Camera.main;
+        if (cam == null) return;
+        if (marcador == null)
+        {
+            var go = new GameObject("Marcador");
+            marcador = go.AddComponent<TextMeshPro>();
+            marcador.fontSize = 0.5f;
+            marcador.alignment = TextAlignmentOptions.Center;
+            marcador.rectTransform.sizeDelta = new Vector2(1.2f, 0.4f);
+        }
+        if (marcador.transform.parent != cam.transform)
+        {
+            marcador.transform.SetParent(cam.transform, false);
+            marcador.transform.localPosition = new Vector3(0f, 0.22f, 0.9f);
+            marcador.transform.localRotation = Quaternion.identity;
+        }
+
+        if (Terminada)
+        {
+            marcador.color = new Color(1f, 0.45f, 0.35f);
+            string barra = palmaDesde < 0f ? "" :
+                "\n" + new string('|', Mathf.RoundToInt(10f * Mathf.Clamp01((Time.time - palmaDesde) / SegundosReiniciar)));
+            marcador.text = "FIN: se han secado " + MaxSecas + " plantas\n" +
+                            "Aguantado " + Reloj(aguantado) + "  |  max " + maxVivas + " vivas a la vez\n" +
+                            "Mira tu palma para jugar otra vez" + barra;
+        }
+        else if (!empezada)
+        {
+            marcador.color = Color.white;
+            marcador.text = "Lanza una semilla para empezar\nRiega con la mano abierta hacia la planta";
+        }
+        else
+        {
+            marcador.color = Color.white;
+            marcador.text = "Vivas " + Sed.Vivas + "   Secas " + secas + "/" + MaxSecas + "   " + Reloj(Time.time - inicio);
+        }
+    }
+
+    static string Reloj(float segundos)
+    {
+        int s = Mathf.Max(0, Mathf.FloorToInt(segundos));
+        return (s / 60) + ":" + (s % 60).ToString("00");
+    }
+}

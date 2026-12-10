@@ -64,7 +64,7 @@ public class SeedThrower : MonoBehaviour
         {
             Historial(punto);
 
-            if (!agarrando && dist < UmbralAgarrar)
+            if (!agarrando && dist < UmbralAgarrar && !Partida.Terminada)
             {
                 agarrando = true;
                 enMano = CrearSemilla();

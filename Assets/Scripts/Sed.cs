@@ -18,7 +18,11 @@ public class Sed : MonoBehaviour
 
     static readonly Color ColorSeca = new Color(0.45f, 0.3f, 0.1f);
     static readonly Color ColorMuerta = new Color(0.22f, 0.14f, 0.06f);
-    static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+    // Propiedad de color segun el shader: URP Lit (_BaseColor), glTFast (baseColorFactor), antiguos (_Color).
+    static readonly int[] PropiedadesColor =
+    {
+        Shader.PropertyToID("_BaseColor"), Shader.PropertyToID("baseColorFactor"), Shader.PropertyToID("_Color")
+    };
     static readonly List<Sed> todas = new List<Sed>();
 
     // Con la partida terminada las plantas dejan de gastar agua.
@@ -31,6 +35,8 @@ public class Sed : MonoBehaviour
 
     Renderer[] piezas;
     Color[] originales;
+    int[] propiedad;
+    bool[] conColor;          // false = el material no tiene color que tocar
     MaterialPropertyBlock bloque;
     float nacio;
     float marronPintado = -1f;
@@ -94,10 +100,18 @@ public class Sed : MonoBehaviour
         // Algunas pueden estar ocultas todavia (la enredadera las va mostrando), por eso 'true'.
         piezas = GetComponentsInChildren<Renderer>(true);
         originales = new Color[piezas.Length];
+        propiedad = new int[piezas.Length];
+        conColor = new bool[piezas.Length];
         for (int i = 0; i < piezas.Length; i++)
         {
+            var mat = piezas[i].sharedMaterial;
+            if (mat == null) continue;
+            foreach (int id in PropiedadesColor)
+                if (mat.HasProperty(id)) { propiedad[i] = id; conColor[i] = true; break; }
+            if (!conColor[i]) continue;
+            // Bonsai y Enredadera ponen su color con un MaterialPropertyBlock; los modelos, en el material.
             piezas[i].GetPropertyBlock(bloque);
-            originales[i] = bloque.GetColor(BaseColor);
+            originales[i] = bloque.HasColor(propiedad[i]) ? bloque.GetColor(propiedad[i]) : mat.GetColor(propiedad[i]);
         }
     }
 
@@ -132,9 +146,9 @@ public class Sed : MonoBehaviour
         if (piezas == null) return;
         for (int i = 0; i < piezas.Length; i++)
         {
-            if (piezas[i] == null) continue;
+            if (piezas[i] == null || !conColor[i]) continue;
             piezas[i].GetPropertyBlock(bloque);
-            bloque.SetColor(BaseColor, Color.Lerp(originales[i], destino, cuanto));
+            bloque.SetColor(propiedad[i], Color.Lerp(originales[i], destino, cuanto));
             piezas[i].SetPropertyBlock(bloque);
         }
     }

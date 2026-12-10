@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Hands;
 
@@ -15,7 +14,7 @@ public enum Gesto { Ninguno, Pellizco, Tijeras, Palma, Dorso, Puno, PulgarArriba
 //   PulgarArriba = puno con el pulgar hacia arriba
 // Un gesto solo cuenta si se mantiene un instante (anti-parpadeo).
 // Otros scripts pueden leer GestureRecognizer.Derecha / Izquierda o suscribirse a GestoCambiado.
-// Se crea solo al cargar la escena y muestra un texto de prueba delante de la camara.
+// Se crea solo al cargar la escena. Log: [AR] gesto
 public class GestureRecognizer : MonoBehaviour
 {
     public static event Action<Gesto, bool> GestoCambiado; // (gesto, esManoDerecha)
@@ -32,8 +31,6 @@ public class GestureRecognizer : MonoBehaviour
     const float TiempoEstable = 0.12f;
     const float UmbralPellizco = 0.03f;
     const float RatioEstirado = 1.5f;
-
-    TextMeshPro hud;
 
     Gesto candDer, candIzq;
     float desdeDer, desdeIzq;
@@ -57,8 +54,6 @@ public class GestureRecognizer : MonoBehaviour
             Procesar(manos.rightHand, true, cam, ref candDer, ref desdeDer, ref infoDer);
             Procesar(manos.leftHand, false, cam, ref candIzq, ref desdeIzq, ref infoIzq);
         }
-
-        ActualizarHud(cam);
     }
 
     void Procesar(XRHand mano, bool derecha, Camera cam, ref Gesto candidato, ref float desde, ref string info)
@@ -143,25 +138,5 @@ public class GestureRecognizer : MonoBehaviour
         }
 
         return Gesto.Ninguno;
-    }
-
-    void ActualizarHud(Camera cam)
-    {
-        if (cam == null) return;
-        if (hud == null)
-        {
-            var go = new GameObject("GestosHUD");
-            hud = go.AddComponent<TextMeshPro>();
-            hud.fontSize = 0.35f;
-            hud.alignment = TextAlignmentOptions.Left;
-            hud.rectTransform.sizeDelta = new Vector2(1.2f, 0.3f);
-        }
-        if (hud.transform.parent != cam.transform)
-        {
-            hud.transform.SetParent(cam.transform, false);
-            hud.transform.localPosition = new Vector3(-0.1f, -0.2f, 0.7f);
-            hud.transform.localRotation = Quaternion.identity;
-        }
-        hud.text = "Der: " + Derecha + "  [" + infoDer + "]\nIzq: " + Izquierda + "  [" + infoIzq + "]";
     }
 }

@@ -87,19 +87,6 @@ public class SeedThrower : MonoBehaviour
         }
 
         MoverSemillas();
-        EtiquetasHaciaCamara();
-    }
-
-    void EtiquetasHaciaCamara()
-    {
-        var cam = Camera.main;
-        if (cam == null) return;
-        foreach (var t in aterrizadas)
-        {
-            if (t == null || t.childCount == 0) continue;
-            var et = t.GetChild(0);
-            et.rotation = Quaternion.LookRotation(et.position - cam.transform.position);
-        }
     }
 
     // Punto de pellizco (entre pulgar e indice) y distancia entre las puntas.
@@ -276,18 +263,6 @@ public class SeedThrower : MonoBehaviour
 
         var r = t.GetComponent<Renderer>();
         if (r != null && r.enabled && r.material.HasProperty("_BaseColor")) r.material.SetColor("_BaseColor", color);
-
-        var et = new GameObject("Tipo").AddComponent<TextMeshPro>();
-        et.transform.SetParent(t, false);
-        et.transform.localPosition = new Vector3(0f, 2f, 0f);
-        et.text = tipo + (muere ? ": la semilla muere" : "") + "\n" + detalle;
-        et.fontSize = 1.2f;
-        et.color = color;
-        et.alignment = TextAlignmentOptions.Center;
-        et.rectTransform.sizeDelta = new Vector2(3f, 1f);
-        float distCam = Vector3.Distance(cam.transform.position, punto);
-        et.transform.localScale = Vector3.one * Mathf.Max(1f, distCam / 1.5f);
-        et.transform.rotation = Quaternion.LookRotation(et.transform.position - cam.transform.position);
 
         if (muere)
         {

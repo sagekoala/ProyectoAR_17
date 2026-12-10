@@ -29,6 +29,20 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
   aparecen si están sus modelos en `Assets/Resources/Plantas/` (ver `docs/PLANTAS.md`).
 - **Regar**, **Podar**: cambian lo que hace la mano derecha.
 
+## Qué se quitó en esta rama
+
+Para centrarse en el juego, `feat/juego` no lleva nada de la malla de la sala:
+
+- Fuera los scripts `MallaRespaldo`, `MallaProfundidad`, `AlinearSala`, `GuardarSala`,
+  `EstadoSala` (texto amarillo), `ConfigurarMallaMRUK` y la sala guardada `SalaGafas.json`.
+- En `MallaMRUK.unity`: el bloque *EffectMesh - Global Mesh* está desactivado, MRUK carga la sala
+  solo del dispositivo (sin JSON) y el origen de seguimiento vuelve a *Floor Level*.
+- Fuera los textos de depuración: `SurfaceProbe`, el texto de gestos y las etiquetas de las
+  semillas. Los datos siguen en el log.
+
+Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
+(`RealidadMeta`), que no dependen de la malla. Todo esto sigue en `base/malla-mruk`.
+
 ## Log (adb logcat)
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`.

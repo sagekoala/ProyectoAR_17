@@ -23,6 +23,11 @@ public class GestureRecognizer : MonoBehaviour
     public static Gesto Izquierda { get; private set; }
     public static Vector3 PuntaTijerasDer { get; private set; }
     public static Vector3 PuntaTijerasIzq { get; private set; }
+    // Centro de la palma y hacia donde mira (sale de la palma). Validos mientras la mano se ve.
+    public static Vector3 PalmaDer { get; private set; }
+    public static Vector3 PalmaIzq { get; private set; }
+    public static Vector3 NormalPalmaDer { get; private set; }
+    public static Vector3 NormalPalmaIzq { get; private set; }
 
     const float TiempoEstable = 0.12f;
     const float UmbralPellizco = 0.03f;
@@ -115,6 +120,8 @@ public class GestureRecognizer : MonoBehaviour
         Vector3 dorso = Vector3.Cross(iBase - muneca, lBase - muneca).normalized;
         Vector3 normalPalma = derecha ? -dorso : dorso;
         Vector3 centro = (muneca + mBase) * 0.5f;
+        if (derecha) { PalmaDer = centro; NormalPalmaDer = normalPalma; }
+        else { PalmaIzq = centro; NormalPalmaIzq = normalPalma; }
         float haciaCara = Vector3.Dot(normalPalma, (cam.transform.position - centro).normalized);
 
         info = "dedos=" + dedos + " palma.cara=" + haciaCara.ToString("0.00");

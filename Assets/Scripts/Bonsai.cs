@@ -44,6 +44,7 @@ public class Bonsai : MonoBehaviour
             go.transform.rotation = Quaternion.FromToRotation(Vector3.up, normal.normalized) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
         var b = go.AddComponent<Bonsai>();
         b.Construir();
+        go.AddComponent<Sed>();
         todos.Add(b);
         return b;
     }

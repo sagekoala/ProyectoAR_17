@@ -1,0 +1,128 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Sed de una planta. Cuando la planta ha crecido, su agua va bajando; a partir de la mitad se va
+// poniendo marron y al llegar a 0 se seca para siempre (marron oscuro, ya no se puede regar).
+// Se riega con Sed.Regar (lo llama Regadera con el gesto de regar).
+// Bonsai y Enredadera anaden este componente al plantarse.
+// Log: [AR] planta
+public class Sed : MonoBehaviour
+{
+    public const float SegundosHastaSeca = 45f;   // de agua llena a seca
+    const float EsperaInicial = 6f;               // no empieza a secarse mientras crece
+    const float SegundosParaLlenar = 2f;          // regando sin parar
+    const float AguaEmpiezaMarron = 0.5f;
+    const float AnguloChorro = 25f;               // grados alrededor de la direccion de la palma
+    const float AlcanceChorro = 1.5f;             // metros (lo que llegan las gotas de Regadera)
+
+    static readonly Color ColorSeca = new Color(0.45f, 0.3f, 0.1f);
+    static readonly Color ColorMuerta = new Color(0.22f, 0.14f, 0.06f);
+    static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+    static readonly List<Sed> todas = new List<Sed>();
+
+    public float Agua { get; private set; } = 1f;
+    public bool EstaSeca { get; private set; }
+
+    Renderer[] piezas;
+    Color[] originales;
+    MaterialPropertyBlock bloque;
+    float nacio;
+    float marronPintado = -1f;
+
+    public static int Vivas
+    {
+        get
+        {
+            int n = 0;
+            foreach (var s in todas) if (!s.EstaSeca) n++;
+            return n;
+        }
+    }
+
+    public static int Secas
+    {
+        get
+        {
+            int n = 0;
+            foreach (var s in todas) if (s.EstaSeca) n++;
+            return n;
+        }
+    }
+
+    // Riega las plantas vivas que caen dentro del chorro (cono desde 'origen' hacia 'direccion').
+    // Devuelve cuantas ha regado.
+    public static int Regar(Vector3 origen, Vector3 direccion, float dt)
+    {
+        if (direccion.sqrMagnitude < 1e-8f) return 0;
+        direccion.Normalize();
+        int regadas = 0;
+        foreach (var s in todas)
+        {
+            if (s.EstaSeca) continue;
+            Vector3 hacia = s.transform.position - origen;
+            float dist = hacia.magnitude;
+            if (dist > AlcanceChorro || dist < 1e-4f) continue;
+            if (Vector3.Angle(direccion, hacia) > AnguloChorro) continue;
+            s.Agua = Mathf.Min(1f, s.Agua + dt / SegundosParaLlenar);
+            regadas++;
+        }
+        return regadas;
+    }
+
+    void Awake()
+    {
+        nacio = Time.time;
+        bloque = new MaterialPropertyBlock();
+        todas.Add(this);
+    }
+
+    void Start()
+    {
+        // Las piezas ya estan creadas (Construir se llama antes de anadir este componente).
+        // Algunas pueden estar ocultas todavia (la enredadera las va mostrando), por eso 'true'.
+        piezas = GetComponentsInChildren<Renderer>(true);
+        originales = new Color[piezas.Length];
+        for (int i = 0; i < piezas.Length; i++)
+        {
+            piezas[i].GetPropertyBlock(bloque);
+            originales[i] = bloque.GetColor(BaseColor);
+        }
+    }
+
+    void OnDestroy()
+    {
+        todas.Remove(this);
+    }
+
+    void Update()
+    {
+        if (EstaSeca) return;
+
+        if (Time.time - nacio > EsperaInicial)
+            Agua = Mathf.Max(0f, Agua - Time.deltaTime / SegundosHastaSeca);
+
+        if (Agua <= 0f)
+        {
+            EstaSeca = true;
+            Pintar(1f, ColorMuerta);
+            Debug.Log("[AR] planta: " + name + " se ha secado (vivas " + Vivas + ", secas " + Secas + ")");
+            return;
+        }
+
+        float marron = Mathf.InverseLerp(AguaEmpiezaMarron, 0f, Agua);
+        if (Mathf.Abs(marron - marronPintado) > 0.02f) Pintar(marron, ColorSeca);
+    }
+
+    void Pintar(float cuanto, Color destino)
+    {
+        marronPintado = cuanto;
+        if (piezas == null) return;
+        for (int i = 0; i < piezas.Length; i++)
+        {
+            if (piezas[i] == null) continue;
+            piezas[i].GetPropertyBlock(bloque);
+            bloque.SetColor(BaseColor, Color.Lerp(originales[i], destino, cuanto));
+            piezas[i].SetPropertyBlock(bloque);
+        }
+    }
+}

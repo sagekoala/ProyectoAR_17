@@ -116,12 +116,13 @@ public class Partida : MonoBehaviour
         else if (!empezada)
         {
             marcador.color = Color.white;
-            marcador.text = "Lanza una semilla para empezar\nRiega con la mano abierta hacia la planta";
+            marcador.text = "Lanza una semilla para empezar\nMenu: mira la palma izquierda\nMano: " + Seleccion.Descripcion;
         }
         else
         {
             marcador.color = Color.white;
-            marcador.text = "Vivas " + Sed.Vivas + "   Secas " + secas + "/" + MaxSecas + "   " + Reloj(Time.time - inicio);
+            marcador.text = "Vivas " + Sed.Vivas + "   Secas " + secas + "/" + MaxSecas + "   " + Reloj(Time.time - inicio) +
+                            "\nMano: " + Seleccion.Descripcion;
         }
     }
 

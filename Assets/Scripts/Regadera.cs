@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Regar con la mano: abre la mano con la palma hacia las plantas (gesto Dorso: el dorso mira a tu
+// Regar con la mano (modo Regar del menu radial): abre la mano con la palma hacia las plantas (gesto Dorso: el dorso mira a tu
 // cara). Sale un chorro de gotas desde la palma y riega las plantas que caen dentro (Sed.Regar).
 // Funciona con las dos manos a la vez. Se crea sola al cargar la escena.
 // Log: [AR] regando
@@ -48,8 +48,9 @@ public class Regadera : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
-        bool der = GestureRecognizer.Derecha == Gesto.Dorso;
-        bool izq = GestureRecognizer.Izquierda == Gesto.Dorso;
+        bool regar = Seleccion.Modo == ModoMano.Regar && !MenuRadial.Abierto;
+        bool der = regar && GestureRecognizer.Derecha == Gesto.Dorso;
+        bool izq = regar && GestureRecognizer.Izquierda == Gesto.Dorso;
 
         if (der) Chorro(GestureRecognizer.PalmaDer, GestureRecognizer.NormalPalmaDer, dt, ref acumDer);
         if (izq) Chorro(GestureRecognizer.PalmaIzq, GestureRecognizer.NormalPalmaIzq, dt, ref acumIzq);

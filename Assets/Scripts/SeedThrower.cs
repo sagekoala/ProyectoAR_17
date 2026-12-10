@@ -64,7 +64,8 @@ public class SeedThrower : MonoBehaviour
         {
             Historial(punto);
 
-            if (!agarrando && dist < UmbralAgarrar && !Partida.Terminada)
+            bool puedeCoger = !Partida.Terminada && !MenuRadial.Abierto && Seleccion.Modo == ModoMano.Semilla;
+            if (!agarrando && dist < UmbralAgarrar && puedeCoger)
             {
                 agarrando = true;
                 enMano = CrearSemilla();
@@ -243,6 +244,16 @@ public class SeedThrower : MonoBehaviour
         }
 
         Vector3 nPlanta = tipo == "Pared" ? PropiedadesSuperficie.NormalPared(n) : n;
+
+        // Planta elegida en el menu radial: brota esa en cualquier superficie.
+        if (hayProp && Seleccion.Planta != Seleccion.Auto)
+        {
+            PlantaModelo.Plantar(Seleccion.Planta, punto, nPlanta);
+            PropiedadesSuperficie.Aviso(punto, id + ": " + Seleccion.Planta, cam, nPlanta);
+            Debug.Log("[AR] planta: " + Seleccion.Planta + " (menu) en " + id);
+            Destroy(t.gameObject);
+            return;
+        }
 
         if (hayProp && prop == Propiedad.Bonsai)
         {

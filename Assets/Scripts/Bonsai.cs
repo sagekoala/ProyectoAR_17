@@ -157,7 +157,7 @@ public class Bonsai : MonoBehaviour
     }
 }
 
-// Poda con el gesto de tijeras: la punta del indice y el corazon corta copas cercanas.
+// Poda con el gesto de tijeras (modo Podar del menu radial): la punta del indice y el corazon corta copas cercanas.
 public class BonsaiCortador : MonoBehaviour
 {
     const float Radio = 0.12f;
@@ -174,7 +174,7 @@ public class BonsaiCortador : MonoBehaviour
 
     void Update()
     {
-        if (Time.time < proximo) return;
+        if (Time.time < proximo || Seleccion.Modo != ModoMano.Podar) return;
 
         bool corto = false;
         if (GestureRecognizer.Derecha == Gesto.Tijeras) corto |= Bonsai.Podar(GestureRecognizer.PuntaTijerasDer, Radio);

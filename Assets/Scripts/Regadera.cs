@@ -48,7 +48,7 @@ public class Regadera : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
-        bool regar = Seleccion.Modo == ModoMano.Regar && !MenuRadial.Abierto;
+        bool regar = Seleccion.Modo == ModoMano.Regar && !MenuRadial.Ocupado;
         bool der = regar && GestureRecognizer.Derecha == Gesto.Dorso;
         bool izq = regar && GestureRecognizer.Izquierda == Gesto.Dorso;
 

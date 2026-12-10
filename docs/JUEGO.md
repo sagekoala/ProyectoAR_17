@@ -12,8 +12,8 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
 
 | Qué | Cómo | Script |
 |---|---|---|
-| Abrir el menú | Mira la palma de la mano **izquierda** | `MenuRadial` |
-| Elegir en el menú | Lleva la punta del índice **derecho** hacia una opción (se ilumina) y cierra o gira la mano izquierda | `MenuRadial` |
+| Abrir el menú | Mira la palma de la mano **izquierda**: la rueda aparece delante de ti y se queda quieta | `MenuRadial` |
+| Elegir en el menú | Lleva la punta del índice **derecho** hacia una opción (se ilumina) y pellizca con la derecha, o cierra la mano izquierda | `MenuRadial` |
 | Lanzar semilla (modo Semilla) | Pellizco con la derecha para coger, suelta el pellizco al lanzar | `SeedThrower` |
 | Regar (modo Regar) | Mano abierta con la palma hacia la planta (el dorso mira a tu cara) | `Regadera` |
 | Podar (modo Podar) | Gesto de tijeras sobre la copa de un bonsái | `BonsaiCortador` |

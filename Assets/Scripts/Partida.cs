@@ -104,6 +104,9 @@ public class Partida : MonoBehaviour
             marcador.transform.localRotation = Quaternion.identity;
         }
 
+        // Con el menu abierto el marcador se aparta para no taparlo.
+        marcador.gameObject.SetActive(!MenuRadial.Abierto);
+
         if (Terminada)
         {
             marcador.color = new Color(1f, 0.45f, 0.35f);

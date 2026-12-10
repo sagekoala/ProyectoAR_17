@@ -64,7 +64,7 @@ public class SeedThrower : MonoBehaviour
         {
             Historial(punto);
 
-            bool puedeCoger = !Partida.Terminada && !MenuRadial.Abierto && Seleccion.Modo == ModoMano.Semilla;
+            bool puedeCoger = !Partida.Terminada && !MenuRadial.Ocupado && Seleccion.Modo == ModoMano.Semilla;
             if (!agarrando && dist < UmbralAgarrar && puedeCoger)
             {
                 agarrando = true;

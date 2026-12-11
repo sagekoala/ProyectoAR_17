@@ -22,12 +22,14 @@ using UnityEngine.XR.Hands;
 //     margen entre sectores, asi que el temblor del tracking no hace saltar la iluminacion.
 //   - Pellizca con la derecha para elegir. El pellizco se mide aqui (pulgar-indice, con
 //     histeresis) y se elige lo que apuntabas antes de empezar a juntar los dedos. Un pellizco =
-//     una eleccion. En el centro: cierra (menu principal) o vuelve atras (submenus).
+//     una eleccion. En el centro: cierra (menu principal) o vuelve atras (submenus). Si el indice
+//     sale de la rueda o se pierde un momento, la opcion iluminada se mantiene (Pegajoso).
+//     Cada pellizco deja una linea en el log con lo elegido y donde estaba el indice.
 //   - Tambien se cierra con el puno izquierdo (no mientras apuntas). Cerrar nunca elige nada.
 //   - Tras cerrar, ni las semillas ni el riego reaccionan hasta soltar el pellizco.
 // Dibujo: una malla generada cada frame (sectores translucidos con borde e iconos planos) con
 // Resources/MenuRadial (shader ProyectoAR/MenuRadial), textos TextMeshPro y las miniaturas.
-// No se abre con la partida terminada. Se crea solo al cargar la escena. Ver Seleccion.
+// No se abre con la partida terminada ni con el gesto de tijeras. Se crea solo al cargar la escena. Ver Seleccion.
 // Log: [AR] menu
 public class MenuRadial : MonoBehaviour
 {
@@ -67,8 +69,9 @@ public class MenuRadial : MonoBehaviour
     const float PausaTrasCerrar = 0.4f;   // las manos no lanzan ni riegan justo despues de cerrar
     const float SinPalmaParaReabrir = 0.3f; // tras cerrar, la palma tiene que bajar este tiempo
     const float EsperaPuno = 0.25f;       // puno izquierdo para cerrar
-    const float PellizcoCierra = 0.03f;   // pulgar-indice: pellizco
-    const float PellizcoAbre = 0.05f;     // pulgar-indice: soltado (histeresis)
+    const float PellizcoCierra = 0.035f;  // pulgar-indice: pellizco (como al coger semillas)
+    const float PellizcoAbre = 0.045f;    // pulgar-indice: soltado (histeresis corta: pellizcos seguidos)
+    const float Pegajoso = 0.6f;          // s que la opcion iluminada aguanta si el indice sale o se pierde
     const float MaxAntesDelPellizco = 0.3f; // como mucho se mira tan atras para saber que se apuntaba
     const float Suavizado = 0.05f;        // s, filtro de la punta del indice
     const float MargenSector = 8f;        // grados que hay que entrar en otro sector para cambiar (como mucho)
@@ -151,6 +154,10 @@ public class MenuRadial : MonoBehaviour
     bool pellizcando;
     bool pellizcoArmado = true;
     float ultimoAbierto;       // ultima vez con pulgar e indice bien separados
+    int pegada = -1;           // ultima opcion (o Centro) apuntada de verdad
+    float pegadaEn = -10f;
+    Vector3 ultimoLocal;       // punta del indice en la rueda (para el log del pellizco)
+    bool hayLocal;
     bool haySuave;
     Vector3 puntaSuave;
     readonly List<Muestra> historial = new List<Muestra>();
@@ -192,12 +199,25 @@ public class MenuRadial : MonoBehaviour
         SeguirMano(cam, false);
 
         iluminada = OpcionApuntada(out enCentro);
-        if (iluminada >= 0 || enCentro) apuntadoEn = Time.time;
+        if (iluminada >= 0 || enCentro)
+        {
+            apuntadoEn = Time.time;
+            pegada = iluminada >= 0 ? iluminada : Centro;
+            pegadaEn = Time.time;
+        }
+        else if (pegada != -1 && Time.time - pegadaEn < Pegajoso)
+        {
+            // El indice ha salido un momento (o se ha perdido la mano): sigue valiendo lo de antes.
+            if (pegada >= 0) iluminada = pegada; else enCentro = true;
+        }
         Guardar(iluminada >= 0 ? iluminada : enCentro ? Centro : -1);
 
         if (pellizcoNuevo)
         {
             int elegida = ApuntadaAlPellizcar();
+            Debug.Log("[AR] menu: pellizco -> " + NombreDe(elegida) + (hayLocal
+                ? " (indice en r=" + new Vector2(ultimoLocal.x, ultimoLocal.y).magnitude.ToString("0.00") + " z=" + ultimoLocal.z.ToString("0.00") + ")"
+                : " (sin indice derecho)"));
             if (elegida >= 0) Activar(opciones[elegida]);
             else if (elegida == Centro)
             {
@@ -219,7 +239,9 @@ public class MenuRadial : MonoBehaviour
         if (palma) sinPalmaDesde = Time.time;
         else if (esperarSoltarPalma && Time.time - sinPalmaDesde >= SinPalmaParaReabrir) esperarSoltarPalma = false;
 
-        if (!palma || esperarSoltarPalma || pellizcando || cam == null || Partida.Terminada)
+        // Con las tijeras (de cualquier mano) no se abre: al podar la izquierda puede parecer abierta.
+        bool tijeras = GestureRecognizer.Derecha == Gesto.Tijeras || GestureRecognizer.Izquierda == Gesto.Tijeras;
+        if (!palma || tijeras || esperarSoltarPalma || pellizcando || cam == null || Partida.Terminada)
         {
             palmaDesde = -1f;
             return;
@@ -298,10 +320,12 @@ public class MenuRadial : MonoBehaviour
     bool ActualizarPellizco()
     {
         var manos = RealidadMeta.Manos();
-        if (manos == null || !manos.rightHand.isTracked) return false;
         Vector3 pulgar = default, indice = default;
-        if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.ThumbTip, out pulgar)) return false;
-        if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out indice)) return false;
+        bool vista = manos != null && manos.rightHand.isTracked
+            && RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.ThumbTip, out pulgar)
+            && RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out indice);
+        // Sin mano derecha no cambia nada: si vuelve con los dedos separados el pellizco se suelta.
+        if (!vista) return false;
 
         float d = Vector3.Distance(pulgar, indice);
         if (d > PellizcoAbre) ultimoAbierto = Time.time;
@@ -309,7 +333,11 @@ public class MenuRadial : MonoBehaviour
         if (!pellizcando && d < PellizcoCierra)
         {
             pellizcando = true;
-            if (!pellizcoArmado) return false;
+            if (!pellizcoArmado)
+            {
+                if (Abierto) Debug.Log("[AR] menu: pellizco ignorado (no se solto el anterior)");
+                return false;
+            }
             pellizcoArmado = false;
             return true;
         }
@@ -332,14 +360,22 @@ public class MenuRadial : MonoBehaviour
     int ApuntadaAlPellizcar()
     {
         float momento = Mathf.Max(ultimoAbierto, Time.time - MaxAntesDelPellizco);
-        int antes = -1;
+        int antes = -1, despues = -1;
         foreach (var m in historial)
         {
-            if (m.t > momento) break;
-            antes = m.i;
+            if (m.i == -1) continue;
+            if (m.t <= momento) antes = m.i;   // lo ultimo apuntado antes de juntar los dedos
+            else if (despues == -1) despues = m.i; // si no, lo primero apuntado mientras los juntabas
         }
         if (antes != -1) return antes;
+        if (despues != -1) return despues;
         return iluminada >= 0 ? iluminada : enCentro ? Centro : -1;
+    }
+
+    string NombreDe(int i)
+    {
+        if (i >= 0 && i < opciones.Count) return opciones[i].nombre;
+        return i == Centro ? "centro" : "nada";
     }
 
     void Abrir(Camera cam)
@@ -362,6 +398,8 @@ public class MenuRadial : MonoBehaviour
         iluminada = -1;
         enCentro = false;
         haySuave = false;
+        pegada = -1;
+        hayLocal = false;
         historial.Clear();
         pellizcoArmado = !pellizcando; // el pellizco que ha cambiado de nivel no cuenta otra vez
         Debug.Log("[AR] menu: nivel " + nivel + " (" + opciones.Count + " opciones)");
@@ -630,14 +668,16 @@ public class MenuRadial : MonoBehaviour
         bool estabaEnCentro = enCentro; // 'centro' puede ser el propio campo enCentro
         centro = false;
         var manos = RealidadMeta.Manos();
-        if (manos == null || !manos.rightHand.isTracked) { haySuave = false; return -1; }
-        if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out Vector3 punta)) { haySuave = false; return -1; }
+        if (manos == null || !manos.rightHand.isTracked) { haySuave = false; hayLocal = false; return -1; }
+        if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out Vector3 punta)) { haySuave = false; hayLocal = false; return -1; }
 
         float k = 1f - Mathf.Exp(-Time.deltaTime / Suavizado);
         puntaSuave = haySuave ? Vector3.Lerp(puntaSuave, punta, k) : punta;
         haySuave = true;
 
         Vector3 local = rueda.InverseTransformPoint(puntaSuave); // ya en medidas de la rueda (incluye su escala)
+        ultimoLocal = local;
+        hayLocal = true;
         if (Mathf.Abs(local.z) > ProfundidadMax) return -1;
         var d = new Vector2(local.x, local.y);
         float r = d.magnitude;

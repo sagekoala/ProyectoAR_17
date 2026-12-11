@@ -29,6 +29,8 @@ public class Podadora : MonoBehaviour
     static Material mat;
     readonly List<Hoja> hojas = new List<Hoja>();
     float proximo;
+    bool tijerasAntes;     // habia tijeras el frame anterior (para el log de cada gesto)
+    bool cortoEnGesto;     // este gesto de tijeras ya ha cortado algo
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
@@ -41,12 +43,33 @@ public class Podadora : MonoBehaviour
     void Update()
     {
         MoverHojas(Time.deltaTime);
-        if (Time.time < proximo || Seleccion.Modo != ModoMano.Podar) return;
+        Diagnostico();
+        // Con el menu abierto no se corta: la mano derecha esta apuntando a la rueda.
+        if (Time.time < proximo || Seleccion.Modo != ModoMano.Podar || MenuRadial.Abierto) return;
 
         bool corto = false;
         if (GestureRecognizer.Derecha == Gesto.Tijeras) corto |= Cortar(GestureRecognizer.PuntaTijerasDer);
         if (GestureRecognizer.Izquierda == Gesto.Tijeras) corto |= Cortar(GestureRecognizer.PuntaTijerasIzq);
-        if (corto) proximo = Time.time + Espera;
+        if (corto)
+        {
+            proximo = Time.time + Espera;
+            cortoEnGesto = true;
+        }
+    }
+
+    // Una linea por gesto de tijeras que no corta nada, con el motivo (no cada frame).
+    void Diagnostico()
+    {
+        bool tijeras = GestureRecognizer.Derecha == Gesto.Tijeras || GestureRecognizer.Izquierda == Gesto.Tijeras;
+        if (tijeras && !tijerasAntes)
+        {
+            cortoEnGesto = false;
+            if (Seleccion.Modo != ModoMano.Podar)
+                Debug.Log("[AR] poda: tijeras en modo " + Seleccion.Modo + " (elige Podar en el menu)");
+        }
+        else if (!tijeras && tijerasAntes && !cortoEnGesto && Seleccion.Modo == ModoMano.Podar && !MenuRadial.Abierto)
+            Debug.Log("[AR] poda: tijeras sin tocar ninguna planta (la punta de los dedos a menos de " + Radio + " m)");
+        tijerasAntes = tijeras;
     }
 
     static bool Cortar(Vector3 punta)

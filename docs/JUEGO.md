@@ -17,13 +17,13 @@ dificultad de Ajustes cambia lo que tarda en secarse una planta normal: 70 s, 45
 | Qué | Cómo | Script |
 |---|---|---|
 | Abrir el menú | Mira la palma de la mano **izquierda** abierta (basta con 3 dedos estirados): la rueda aparece **encima de la palma**, de cara a ti, y sigue a la mano (más despacio mientras apuntas) | `MenuRadial` |
-| Elegir en el menú | Lleva la punta del índice **derecho** hacia una opción (se ilumina) y pellizca con la derecha. Cuenta lo que apuntabas antes de juntar los dedos; un pellizco = una elección | `MenuRadial` |
+| Elegir en el menú | Lleva la punta del índice **derecho** hacia una opción (se ilumina) y pellizca con la derecha. Cuenta lo que apuntabas antes de juntar los dedos; si el índice sale de la rueda o se pierde la mano un momento (0,6 s), la opción sigue iluminada. Un pellizco = una elección | `MenuRadial` |
 | Cerrar el menú | **Gira** la mano izquierda (margen de 0,35 s), **sácala de la vista** (1,5 s; 3 s si estabas apuntando, porque la mano derecha suele taparla), haz **puño** con ella (no cuenta mientras apuntas) o pellizca en el **centro** (menú principal). Cerrar no elige nada | `MenuRadial` |
 | Submenú de plantas | En el menú, apunta a **Plantas >** y pellizca. La rueda se ve un 30 % más grande (tiene más opciones). Pellizcar en el centro vuelve atrás | `MenuRadial` |
 | Ajustes | En el menú, **Ajustes >**. Cada pellizco pasa al valor siguiente y el menú sigue abierto | `MenuRadial`, `Ajustes` |
 | Lanzar semilla (modo Semilla) | Pellizco con la derecha para coger, suelta el pellizco al lanzar | `SeedThrower` |
 | Regar (modo Regar) | Mano abierta con la palma hacia la planta (el dorso mira a tu cara) | `Regadera` |
-| Podar (modo Podar) | Gesto de tijeras sobre una planta: el bonsái pierde la copa tocada, la enredadera se corta por ese tramo y los modelos se recortan un poco. Todo vuelve a crecer y caen unas hojas | `Podadora` |
+| Podar (modo Podar) | Con el menú cerrado, gesto de tijeras (índice y corazón estirados, anular y meñique doblados) a menos de 12 cm de una planta: el bonsái pierde la copa tocada, la enredadera se corta por ese tramo y los modelos se recortan un poco. Todo vuelve a crecer y caen unas hojas | `Podadora` |
 | Cambiar la planta de una superficie (modo Auto) | Mira la superficie y haz pulgar arriba | `ControlSuperficies` |
 | Nueva partida (tras el FIN) | Mira tu palma 1,5 s | `Partida` |
 
@@ -97,6 +97,14 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
 `[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`.
+
+Para saber por qué algo no responde:
+
+- Cada pellizco con el menú abierto escribe `[AR] menu: pellizco -> <opción>` con la posición del
+  índice en la rueda, o `pellizco ignorado (no se solto el anterior)`. Si sale `-> nada`, el
+  índice no estaba sobre la rueda; si no sale ninguna línea, las gafas no vieron el pellizco.
+- Cada gesto de tijeras que no corta nada escribe `[AR] poda:` con el motivo (otro modo, o ninguna
+  planta lo bastante cerca).
 
 Los logs muy frecuentes (cada cambio de gesto, el vuelo de las semillas, la mano cada 2 s y el
 riego cada segundo) están apagados por defecto: en el editor, miles de líneas en la consola hacen

@@ -4,6 +4,7 @@
     "com.meta.xr.sdk.core": "210.0.0",
     "com.meta.xr.sdk.interaction": "210.0.0",
     "com.meta.xr.sdk.interaction.ovr": "210.0.0",
+    "com.unity.cloud.gltfast": "6.21.0",
     "com.unity.ai.navigation": "2.0.13",
     "com.unity.collab-proxy": "2.12.4",
     "com.unity.ide.rider": "3.0.38",

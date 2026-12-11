@@ -165,8 +165,10 @@ public class Oclusion : MonoBehaviour
             }
             break;
         }
-        // Hojas recortadas con alfa (glTF alphaMode MASK).
-        if (origen.IsKeywordEnabled("_ALPHATEST_ON"))
+        // Hojas y petalos con alfa (glTF alphaMode MASK o BLEND, p. ej. Flores y ArbustoFlores): el
+        // shader es opaco, asi que se recortan. Se detecta por la cola de render (AlphaTest = 2450,
+        // Transparent = 3000), que no depende de los nombres que use cada shader.
+        if (origen.IsKeywordEnabled("_ALPHATEST_ON") || origen.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.AlphaTest)
         {
             float recorte = origen.HasFloat("alphaCutoff") ? origen.GetFloat("alphaCutoff")
                           : origen.HasFloat("_Cutoff") ? origen.GetFloat("_Cutoff") : 0.5f;

@@ -1,4 +1,3 @@
-using Meta.XR.MRUtilityKit;
 using UnityEngine;
 
 public enum Dificultad { Facil, Normal, Dificil }
@@ -10,16 +9,14 @@ public enum TamanoPlantas { Pequeno, Normal, Grande }
 //  - Tamano: escala de las plantas, tambien las que ya estan plantadas.
 //  - Oclusion: suave / dura / no (Oclusion).
 //  - Manos tapan: si las manos reales esconden lo virtual (Oclusion).
-//  - Ver sala: ensena la malla de la sala que da MRUK (EffectMesh de la escena). Sin sala (las
-//    gafas no la dan a la app) no se ve nada y se avisa en el log.
+//  - Ver sala: ensena la malla de la sala que da MRUK (Sala). Sin sala (las gafas no la dan a la
+//    app) no se ve nada y se avisa en el log.
 // Log: [AR] ajustes
 public static class Ajustes
 {
     public static Dificultad Dificultad { get; private set; } = Dificultad.Normal;
     public static TamanoPlantas Tamano { get; private set; } = TamanoPlantas.Normal;
-    public static bool VerSala { get; private set; }
-
-    static EffectMesh sala;
+    public static bool VerSala => Sala.Ver;
 
     public static float SegundosHastaSeca => Dificultad switch
     {
@@ -34,21 +31,6 @@ public static class Ajustes
         TamanoPlantas.Grande => 1.6f,
         _ => 1f,
     };
-
-    // La malla de la sala de la escena empieza desactivada: se activa oculta para que MRUK la
-    // construya en cuanto tenga la sala, y "Ver sala" solo la ensena o la esconde.
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Preparar()
-    {
-        sala = Object.FindAnyObjectByType<EffectMesh>(FindObjectsInactive.Include);
-        if (sala == null)
-        {
-            Debug.LogWarning("[AR] ajustes: no hay EffectMesh en la escena, 'Ver sala' no hara nada");
-            return;
-        }
-        sala.HideMesh = true;
-        sala.gameObject.SetActive(true);
-    }
 
     public static void SiguienteDificultad()
     {
@@ -74,15 +56,7 @@ public static class Ajustes
 
     public static void CambiarSala()
     {
-        VerSala = !VerSala;
-        if (sala == null)
-        {
-            Debug.LogWarning("[AR] ajustes: no hay malla de la sala que ensenar");
-            return;
-        }
-        sala.HideMesh = !VerSala;
-        bool hay = MRUK.Instance != null && MRUK.Instance.GetCurrentRoom() != null;
-        Debug.Log("[AR] ajustes: ver sala " + VerSala + (hay ? "" : " (MRUK no tiene sala: no se vera nada)"));
+        Sala.CambiarVer();
     }
 
     // Textos para el menu.
@@ -110,8 +84,9 @@ public static class Ajustes
                 ModoOclusion.No => "No",
                 _ => "Suave",
             };
-            // Sin profundidad (p. ej. por Link sin 'Spatial Data') el modo no tiene efecto.
-            return Oclusion.Modo != ModoOclusion.No && !Oclusion.Disponible ? modo + " (sin prof.)" : modo;
+            // Sin profundidad (p. ej. por Link) tapa la malla de la sala, si la hay; si no, nada.
+            if (Oclusion.Modo == ModoOclusion.No || Oclusion.Disponible) return modo;
+            return Sala.Ocluye ? modo + " (sala)" : modo + " (sin prof.)";
         }
     }
 

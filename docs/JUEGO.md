@@ -52,9 +52,9 @@ apuntando (en las plantas, si beben poco o mucho) o, si no, lo que tiene la mano
 |---|---|---|
 | Dificultad | Fácil / Normal / Difícil | Segundos hasta secarse: 70 / 45 / 30 |
 | Escala | Pequeñas / Normales / Grandes | x0,6 / x1 / x1,6, también las ya plantadas |
-| Oclusión | Suave / Dura / No | Cómo se esconde lo virtual detrás de lo real. "(sin prof.)" = no llega profundidad |
+| Oclusión | Suave / Dura / No | Cómo se esconde lo virtual detrás de lo real. "(sala)" = no llega profundidad y tapa la malla de la sala; "(sin prof.)" = no hay ni profundidad ni sala, no se esconde nada |
 | Manos tapan | Sí / No | Si las manos reales esconden lo virtual. Por defecto No, para ver la semilla entre los dedos |
-| Ver sala | Sí / No | Enseña la malla de la sala de MRUK (`EffectMesh - Global Mesh`), si las gafas dan la sala |
+| Ver sala | Sí / No | Enseña la malla de la sala de MRUK (`EffectMesh - Global Mesh`), si las gafas dan la sala (`Sala`) |
 
 ## Oclusión
 
@@ -69,7 +69,13 @@ entorno de Meta (Depth API):
   y **Meta Quest: Session** (activadas para Android y PC), Vulkan, *Single Pass Instanced* y
   permiso de escena.
 - Por Link hace falta además activar *Spatial Data over Meta Quest Link* en la app de Link del PC.
-  Sin profundidad, todo se pinta normal (sin oclusión).
+- **Sin profundidad** (por Link, o mientras arranca), tapa la **malla de la sala** de MRUK: `Sala`
+  la pinta con `Resources/OcluyeSala` (*ProyectoAR/OcluyeSala*), que no se ve pero escribe
+  profundidad, así que lo que queda detrás de una mesa o pared no se dibuja. La malla se empuja
+  3 cm hacia atrás para no comerse la base de las plantas. Necesita que haya sala (por Link sí).
+- Para saber qué está pasando: en *Ajustes*, el valor de *Oclusión* dice "(sala)" o "(sin prof.)"
+  si no llega profundidad, y el log muestra `[AR] oclusion: profundidad lista …` (con el estado
+  de las palabras clave de los shaders) y `[AR] sala: Ocluye/Visible/Oculta`.
 
 ## Qué se quitó en esta rama
 
@@ -79,7 +85,7 @@ Para centrarse en el juego, `feat/juego` no lleva nada de la malla de la sala:
   `EstadoSala` (texto amarillo), `ConfigurarMallaMRUK` y la sala guardada `SalaGafas.json`.
 - En `MallaMRUK.unity`: el bloque *EffectMesh - Global Mesh* está desactivado, MRUK carga la sala
   solo del dispositivo (sin JSON) y el origen de seguimiento vuelve a *Floor Level*. Al arrancar,
-  `Ajustes` lo activa oculto para que **Ver sala** pueda enseñarlo.
+  `Sala` lo activa oculto para **Ver sala** y para tapar sin profundidad.
 - Fuera los textos de depuración: `SurfaceProbe`, el texto de gestos y las etiquetas de las
   semillas. Los datos siguen en el log.
 
@@ -89,4 +95,4 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 ## Log (adb logcat)
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
-`[AR] oclusion`, `[AR] ajustes`, `[AR] poda`.
+`[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`.

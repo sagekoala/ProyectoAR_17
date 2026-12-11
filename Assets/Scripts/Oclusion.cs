@@ -50,7 +50,7 @@ public class Oclusion : MonoBehaviour
         set { manosTapan = value; Aplicar(); Debug.Log("[AR] oclusion: manos tapan " + manosTapan); }
     }
 
-    // Hay profundidad del entorno llegando a los shaders.
+    // Hay profundidad del entorno llegando a los shaders. Si no, Sala tapa con la malla de la sala.
     public static bool Disponible => profundidad != null && profundidad.IsDepthAvailable;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -75,7 +75,9 @@ public class Oclusion : MonoBehaviour
         if (!avisoLista && Disponible)
         {
             avisoLista = true;
-            Debug.Log("[AR] oclusion: profundidad lista (modo " + modo + ", manos tapan " + manosTapan + ")");
+            Debug.Log("[AR] oclusion: profundidad lista (modo " + modo + ", manos tapan " + manosTapan +
+                      ", HARD_OCCLUSION " + Shader.IsKeywordEnabled(EnvironmentDepthManager.HardOcclusionKeyword) +
+                      ", SOFT_OCCLUSION " + Shader.IsKeywordEnabled(EnvironmentDepthManager.SoftOcclusionKeyword) + ")");
         }
     }
 

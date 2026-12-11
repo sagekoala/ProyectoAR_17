@@ -223,7 +223,7 @@ public class MenuRadial : MonoBehaviour
             });
             opciones.Add(new Opcion
             {
-                nombre = "Podar", texto = "Podar", categoria = "TIJERAS SOBRE EL BONSAI",
+                nombre = "Podar", texto = "Podar", categoria = "TIJERAS SOBRE UNA PLANTA",
                 acento = Naranja, icono = Icono.Tijeras,
                 elegir = () => Seleccion.ElegirModo(ModoMano.Podar),
                 esActual = () => Seleccion.Modo == ModoMano.Podar

@@ -50,7 +50,7 @@ public class Sed : MonoBehaviour
         }
     }
 
-    // Le quita sed (p. ej. al podar el bonsai). No revive una planta seca.
+    // Le quita sed (p. ej. al podar, ver Podadora). No revive una planta seca.
     public void Aliviar(float agua)
     {
         if (EstaSeca) return;

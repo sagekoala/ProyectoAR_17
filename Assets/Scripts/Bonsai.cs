@@ -2,15 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Un bonsai hecho con formas simples: tronco en 3 tramos y copas verdes.
-// Crece en unos segundos. Se puede podar con el gesto de tijeras: la copa cortada vuelve a crecer
-// y la poda le quita algo de sed.
+// Crece en unos segundos. Se poda con el gesto de tijeras (Podadora): la copa cortada vuelve a
+// crecer.
 public class Bonsai : MonoBehaviour
 {
     const float DuracionCrecer = 6f;
     const float EsperaRebrote = 8f;
     const float DuracionRebrote = 4f;
-    const float AguaAlPodar = 0.15f;  // agua que se ahorra cada vez que se poda
     const int MaxBonsais = 8;
+    static readonly Color ColorHoja = new Color(0.15f, 0.55f, 0.2f);
 
     class Hoja
     {
@@ -70,20 +70,20 @@ public class Bonsai : MonoBehaviour
         {
             if (b == null) continue;
             bool esteBonsai = false;
+            Vector3 donde = punto;
             foreach (var h in b.hojas)
             {
                 if (h.t == null || b.Rebrote(h) < 0.5f) continue;
                 if (Vector3.Distance(h.t.position, punto) < radio)
                 {
                     h.cortadaEn = Time.time;
+                    donde = h.t.position;
                     esteBonsai = true;
                 }
             }
             if (!esteBonsai) continue;
             corto = true;
-            // Podado gasta menos agua: le quita algo de sed.
-            var sed = b.GetComponent<Sed>();
-            if (sed != null) sed.Aliviar(AguaAlPodar);
+            Podadora.Cortada(b, donde, ColorHoja);
         }
         return corto;
     }
@@ -92,7 +92,7 @@ public class Bonsai : MonoBehaviour
     {
         nacio = Time.time;
         Color madera = new Color(0.35f, 0.2f, 0.08f);
-        Color hoja = new Color(0.15f, 0.55f, 0.2f);
+        Color hoja = ColorHoja;
 
         Vector3 pos = Vector3.zero;
         Quaternion rot = Quaternion.identity;
@@ -172,37 +172,6 @@ public class Bonsai : MonoBehaviour
         {
             if (h.t == null) continue;
             h.t.localScale = h.escalaFinal * Rebrote(h);
-        }
-    }
-}
-
-// Poda con el gesto de tijeras (modo Podar del menu radial): la punta del indice y el corazon corta copas cercanas.
-public class BonsaiCortador : MonoBehaviour
-{
-    const float Radio = 0.12f;
-    const float Espera = 0.4f;
-    float proximo;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Create()
-    {
-        var go = new GameObject("BonsaiCortador");
-        DontDestroyOnLoad(go);
-        go.AddComponent<BonsaiCortador>();
-    }
-
-    void Update()
-    {
-        if (Time.time < proximo || Seleccion.Modo != ModoMano.Podar) return;
-
-        bool corto = false;
-        if (GestureRecognizer.Derecha == Gesto.Tijeras) corto |= Bonsai.Podar(GestureRecognizer.PuntaTijerasDer, Radio);
-        if (GestureRecognizer.Izquierda == Gesto.Tijeras) corto |= Bonsai.Podar(GestureRecognizer.PuntaTijerasIzq, Radio);
-
-        if (corto)
-        {
-            proximo = Time.time + Espera;
-            Debug.Log("[AR] bonsai: podado");
         }
     }
 }

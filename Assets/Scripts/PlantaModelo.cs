@@ -5,7 +5,8 @@ using UnityEngine;
 // Cada modelo se escala a ~Tamano en su lado mayor, se apoya por la base en la superficie
 // (girado segun la normal: en la pared sale hacia fuera, en el techo cuelga) y crece en unos
 // segundos. Si el modelo no esta, sale un bonsai (suelo/mesa) o una enredadera (pared/techo).
-// Lleva Sed como las demas plantas.
+// Lleva Sed como las demas plantas. Se poda con el gesto de tijeras (Podadora): al ser una sola
+// malla, se recorta (encoge un poco) y recupera su tamano en unos segundos.
 // Log: [AR] planta
 public class PlantaModelo : MonoBehaviour
 {
@@ -15,11 +16,18 @@ public class PlantaModelo : MonoBehaviour
     const float Tamano = 0.3f;
     const float DuracionCrecer = 4f;
     const int MaxPlantas = 12;
+    const float Recorte = 0.82f;           // tamano justo despues de podar
+    const float DuracionCorte = 0.15f;
+    const float DuracionRecuperar = 5f;
+    const float EsperaPoda = 1.2f;         // entre dos podas de la misma planta
+    static readonly Color ColorHoja = new Color(0.25f, 0.6f, 0.2f);
 
     static readonly Dictionary<string, GameObject> cache = new Dictionary<string, GameObject>();
     static readonly List<PlantaModelo> todas = new List<PlantaModelo>();
 
     float nacio;
+    float podadaEn = -100f;
+    Renderer[] renderers;
 
     public static bool Hay(string nombre) => Cargar(nombre) != null;
 
@@ -143,10 +151,41 @@ public class PlantaModelo : MonoBehaviour
         return hay;
     }
 
+    // Recorta los modelos ya crecidos que esten a menos de 'radio' de 'punto'. true si corto alguno.
+    public static bool Podar(Vector3 punto, float radio)
+    {
+        bool corto = false;
+        foreach (var p in todas)
+        {
+            if (p == null || Time.time - p.nacio < DuracionCrecer || Time.time - p.podadaEn < EsperaPoda) continue;
+            if (!p.Cerca(punto, radio)) continue;
+            p.podadaEn = Time.time;
+            Podadora.Cortada(p, punto, ColorHoja);
+            corto = true;
+        }
+        return corto;
+    }
+
+    bool Cerca(Vector3 punto, float radio)
+    {
+        if (renderers == null) renderers = GetComponentsInChildren<Renderer>();
+        foreach (var r in renderers)
+            if (r != null && r.bounds.SqrDistance(punto) < radio * radio) return true;
+        return false;
+    }
+
+    // 1 sin podar; al podar baja rapido a Recorte y vuelve poco a poco.
+    float FactorPoda()
+    {
+        float k = Time.time - podadaEn;
+        if (k < DuracionCorte) return Mathf.Lerp(1f, Recorte, k / DuracionCorte);
+        return Mathf.Lerp(Recorte, 1f, Mathf.SmoothStep(0f, 1f, (k - DuracionCorte) / DuracionRecuperar));
+    }
+
     void Update()
     {
         float t = Mathf.Clamp01((Time.time - nacio) / DuracionCrecer);
         float suave = t * t * (3f - 2f * t);
-        transform.localScale = Vector3.one * (Mathf.Lerp(0.05f, 1f, suave) * Ajustes.EscalaPlantas);
+        transform.localScale = Vector3.one * (Mathf.Lerp(0.05f, 1f, suave) * Ajustes.EscalaPlantas * FactorPoda());
     }
 }

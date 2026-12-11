@@ -3,7 +3,7 @@ using UnityEngine;
 // Lo que hace la mano derecha, elegido en el menu radial (MenuRadial).
 //   Semilla = pellizco para coger y lanzar semillas (SeedThrower); brota 'Planta'.
 //   Regar   = mano abierta con la palma hacia las plantas (Regadera).
-//   Podar   = gesto de tijeras sobre un bonsai (BonsaiCortador).
+//   Podar   = gesto de tijeras sobre cualquier planta (Podadora).
 public enum ModoMano { Semilla, Regar, Podar }
 
 public static class Seleccion

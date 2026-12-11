@@ -9,7 +9,7 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
 (arriba) muestra plantas vivas, secas, el tiempo y lo que tiene la mano derecha.
 
 Cada planta bebe distinto (`Sed.RitmoDe`): el cactus casi nada (x0,45), la seta mucho (x1,4),
-flores y enredadera algo más (x1,2). Podar un bonsái le quita algo de sed (+15 % de agua). La
+flores y enredadera algo más (x1,2). Podar cualquier planta le quita algo de sed (+15 % de agua por corte). La
 dificultad de Ajustes cambia lo que tarda en secarse una planta normal: 70 s, 45 s o 30 s.
 
 ## Controles
@@ -22,7 +22,7 @@ dificultad de Ajustes cambia lo que tarda en secarse una planta normal: 70 s, 45
 | Ajustes | En el menú, **Ajustes >**. Cada pellizco pasa al valor siguiente y el menú sigue abierto | `MenuRadial`, `Ajustes` |
 | Lanzar semilla (modo Semilla) | Pellizco con la derecha para coger, suelta el pellizco al lanzar | `SeedThrower` |
 | Regar (modo Regar) | Mano abierta con la palma hacia la planta (el dorso mira a tu cara) | `Regadera` |
-| Podar (modo Podar) | Gesto de tijeras sobre la copa de un bonsái | `BonsaiCortador` |
+| Podar (modo Podar) | Gesto de tijeras sobre una planta: el bonsái pierde la copa tocada, la enredadera se corta por ese tramo y los modelos se recortan un poco. Todo vuelve a crecer y caen unas hojas | `Podadora` |
 | Cambiar la planta de una superficie (modo Auto) | Mira la superficie y haz pulgar arriba | `ControlSuperficies` |
 | Nueva partida (tras el FIN) | Mira tu palma 1,5 s | `Partida` |
 
@@ -89,4 +89,4 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 ## Log (adb logcat)
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
-`[AR] oclusion`, `[AR] ajustes`.
+`[AR] oclusion`, `[AR] ajustes`, `[AR] poda`.

@@ -3,12 +3,17 @@ using UnityEngine;
 
 // Enredadera hecha con formas simples. En paredes trepa hacia arriba, en el techo cuelga hacia
 // abajo y en suelo o mesa crece hacia arriba. Va apareciendo tramo a tramo.
+// Se poda con el gesto de tijeras (Podadora): el tallo se corta por el tramo tocado y, tras una
+// pausa, vuelve a crecer desde ahi.
 public class Enredadera : MonoBehaviour
 {
     const int Tramos = 16;
     const float Largo = 0.04f;
     const float Intervalo = 0.07f;
     const int MaxEnredaderas = 10;
+    const int PiezasBase = 3;          // la base no se corta
+    const float EsperaRebrote = 6f;
+    static readonly Color ColorHoja = new Color(0.2f, 0.6f, 0.2f);
 
     static readonly List<Enredadera> todas = new List<Enredadera>();
     static Material baseMat;
@@ -34,6 +39,36 @@ public class Enredadera : MonoBehaviour
         go.AddComponent<Sed>().Ritmo = Sed.RitmoDe("Enredadera");
         todas.Add(e);
         return e;
+    }
+
+    // Corta las enredaderas que tengan un tramo a menos de 'radio' de 'punto': desaparece ese tramo
+    // y todo lo que cuelga de el. true si corto alguna.
+    public static bool Podar(Vector3 punto, float radio)
+    {
+        bool corto = false;
+        foreach (var e in todas)
+        {
+            if (e == null) continue;
+            int corte = -1;
+            for (int i = PiezasBase; i < e.activas && i < e.piezas.Count; i++)
+            {
+                var p = e.piezas[i];
+                if (p == null || !p.activeSelf) continue;
+                if (Vector3.Distance(p.transform.position, punto) < radio) { corte = i; break; }
+            }
+            if (corte < 0) continue;
+
+            Vector3 donde = e.piezas[corte].transform.position;
+            for (int i = corte; i < e.piezas.Count; i++)
+                if (e.piezas[i] != null) e.piezas[i].SetActive(false);
+            e.activas = corte;
+            // Update vuelve a sacar tramos cuando el tiempo desde 'nacio' pasa de 'corte': se mueve
+            // 'nacio' para que eso ocurra justo al acabar la pausa.
+            e.nacio = Time.time + EsperaRebrote - (corte - 1) * Intervalo / 1.5f;
+            Podadora.Cortada(e, donde, ColorHoja);
+            corto = true;
+        }
+        return corto;
     }
 
     // Copia quieta para ensenarla (menu): ya crecida, sin sed y no cuenta como planta.

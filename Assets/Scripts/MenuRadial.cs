@@ -11,13 +11,17 @@ using UnityEngine.XR.Hands;
 //   esten en Resources/Plantas (ver docs/PLANTAS.md). Elegir una deja la mano en modo Semillas.
 //   Ajustes: dificultad, escala de las plantas, oclusion, manos que tapan y ver la sala. Cada
 //   pellizco pasa al valor siguiente y el menu sigue abierto (ver Ajustes).
-// Manejo:
-//   - Mira la palma de la mano IZQUIERDA: la rueda aparece delante de ti y se queda quieta.
-//   - Lleva la punta del indice DERECHO hacia un sector: se ilumina (centro = zona muerta).
-//   - Pellizca con la derecha para elegir. En "Plantas >" y "Ajustes >" tambien basta con
-//     quedarse encima un momento. En un submenu, pellizcar en el centro vuelve atras.
-//   - Cerrar o girar la mano izquierda cierra el menu (y elige lo iluminado, si es una accion
-//     o una planta; los ajustes solo cambian con el pellizco).
+// Manejo (pensado para que no haya aperturas ni elecciones sin querer):
+//   - Mira la palma de la mano IZQUIERDA un momento: la rueda aparece delante de ti, se queda
+//     quieta y sigue abierta aunque bajes la mano.
+//   - Lleva la punta del indice DERECHO hacia un sector: se ilumina. La punta se suaviza y hay
+//     margen entre sectores, asi que el temblor del tracking no hace saltar la iluminacion.
+//   - Pellizca con la derecha para elegir. El pellizco se mide aqui (pulgar-indice, con
+//     histeresis) y se elige lo que apuntabas antes de empezar a juntar los dedos. Un pellizco =
+//     una eleccion. En el centro: cierra (menu principal) o vuelve atras (submenus).
+//   - Tambien se cierra con el puno izquierdo, dejando de mirar la rueda o sin apuntar un rato.
+//     Cerrar nunca elige nada.
+//   - Tras cerrar, ni las semillas ni el riego reaccionan hasta soltar el pellizco.
 // Dibujo: una malla generada cada frame (sectores translucidos con borde e iconos planos) con
 // Resources/MenuRadial (shader ProyectoAR/MenuRadial), textos TextMeshPro y las miniaturas.
 // No se abre con la partida terminada. Se crea solo al cargar la escena. Ver Seleccion.
@@ -43,8 +47,20 @@ public class MenuRadial : MonoBehaviour
     const int PasosCirculo = 48;
     const float DuracionApertura = 0.15f;
     const float DuracionResalte = 0.08f;
-    const float EsperaSubmenu = 0.6f;     // segundos encima de "Plantas >" o "Ajustes >" para abrirlo
-    const float PausaTrasCerrar = 0.6f;   // las manos no lanzan ni riegan justo despues de elegir
+    const float PausaTrasCerrar = 0.4f;   // las manos no lanzan ni riegan justo despues de cerrar
+    const float EsperaAbrir = 0.2f;       // palma izquierda quieta antes de abrir
+    const float SinPalmaParaReabrir = 0.3f; // tras cerrar, la palma tiene que bajar este tiempo
+    const float EsperaPuno = 0.25f;       // puno izquierdo para cerrar
+    const float TiempoSinUso = 12f;       // se cierra solo si no se apunta en este tiempo
+    const float AnguloMirada = 75f;       // se cierra si la rueda queda tan lejos de la mirada
+    const float PellizcoCierra = 0.03f;   // pulgar-indice: pellizco
+    const float PellizcoAbre = 0.05f;     // pulgar-indice: soltado (histeresis)
+    const float MaxAntesDelPellizco = 0.3f; // como mucho se mira tan atras para saber que se apuntaba
+    const float Suavizado = 0.05f;        // s, filtro de la punta del indice
+    const float MargenSector = 8f;        // grados que hay que entrar en otro sector para cambiar
+    const float MargenCentro = 0.006f;    // histeresis del centro
+    const float FueraMax = 0.08f;         // mas alla del borde exterior no se apunta a nada
+    const int Centro = -2;                // en el historial: el indice estaba en el centro
 
     static readonly Color Fondo = new Color(0.05f, 0.06f, 0.07f, 0.8f);
     static readonly Color FondoActual = new Color(0.12f, 0.26f, 0.16f, 0.9f);
@@ -60,9 +76,11 @@ public class MenuRadial : MonoBehaviour
     static readonly Color TextoTenue = new Color(0.75f, 0.78f, 0.76f, 0.85f);
 
     public static bool Abierto { get; private set; }
-    // Abierto o recien cerrado: SeedThrower y Regadera esperan (el pellizco de elegir no lanza).
-    public static bool Ocupado => Abierto || Time.time < libreDesde;
+    // Abierto, recien cerrado o con el pellizco de elegir aun cerrado: SeedThrower y Regadera
+    // esperan (el pellizco de elegir no coge semilla).
+    public static bool Ocupado => Abierto || Time.time < libreDesde || esperarSoltarPellizco;
     static float libreDesde;
+    static bool esperarSoltarPellizco;
 
     enum Nivel { Principal, Plantas, Ajustes }
     enum Icono { Ninguno, Semilla, Gota, Tijeras, Brote, Auto, Engranaje }
@@ -97,11 +115,26 @@ public class MenuRadial : MonoBehaviour
     Mesh malla;
     TextMeshPro titulo, subtitulo, ayuda;
     Material material;
+    struct Muestra
+    {
+        public float t;
+        public int i;   // sector, -1 (nada) o Centro
+    }
+
     int iluminada = -1;
-    float iluminadaDesde;
+    bool enCentro;
     float abiertoEn;
+    float ultimoUso;
+    float palmaDesde = -1f;
+    float sinPalmaDesde;
+    float punoDesde = -1f;
     bool esperarSoltarPalma;
-    bool pellizcoAntes;
+    bool pellizcando;
+    bool pellizcoArmado = true;
+    float ultimoAbierto;       // ultima vez con pulgar e indice bien separados
+    bool haySuave;
+    Vector3 puntaSuave;
+    readonly List<Muestra> historial = new List<Muestra>();
     Vector3 posRueda;
     Quaternion rotRueda;
 
@@ -122,34 +155,128 @@ public class MenuRadial : MonoBehaviour
     void Update()
     {
         var cam = Camera.main;
-        bool palma = GestureRecognizer.Izquierda == Gesto.Palma;
-        if (!palma) esperarSoltarPalma = false;
-        bool quiere = cam != null && palma && !esperarSoltarPalma && !Partida.Terminada;
+        bool pellizcoNuevo = ActualizarPellizco();
+        if (esperarSoltarPellizco && !pellizcando) esperarSoltarPellizco = false;
 
-        bool pellizco = GestureRecognizer.Derecha == Gesto.Pellizco;
-        bool pellizcoNuevo = pellizco && !pellizcoAntes;
-        pellizcoAntes = pellizco;
+        if (!Abierto)
+        {
+            EsperarParaAbrir(cam);
+            return;
+        }
 
-        if (quiere && !Abierto) Abrir(cam);
-        else if (!quiere && Abierto) { Cerrar(true); return; }
-        if (!Abierto) return;
+        if (cam == null || Partida.Terminada || DebeCerrarse(cam))
+        {
+            Cerrar();
+            return;
+        }
 
-        int antes = iluminada;
-        iluminada = OpcionApuntada(out bool enCentro);
-        if (iluminada != antes) iluminadaDesde = Time.time;
+        iluminada = OpcionApuntada(out enCentro);
+        Guardar(iluminada >= 0 ? iluminada : enCentro ? Centro : -1);
+        if (iluminada >= 0 || enCentro) ultimoUso = Time.time;
 
         if (pellizcoNuevo)
         {
-            if (iluminada >= 0) { Activar(opciones[iluminada]); if (!Abierto) return; }
-            else if (enCentro && nivel != Nivel.Principal) CambiarNivel(Nivel.Principal);
-        }
-        else if (iluminada >= 0 && AbreSubmenu(opciones[iluminada]) && Time.time - iluminadaDesde >= EsperaSubmenu)
-        {
-            CambiarNivel(opciones[iluminada].submenu);
+            int elegida = ApuntadaAlPellizcar();
+            if (elegida >= 0) Activar(opciones[elegida]);
+            else if (elegida == Centro)
+            {
+                if (nivel == Nivel.Principal) { Debug.Log("[AR] menu: cerrado desde el centro"); Cerrar(); }
+                else CambiarNivel(Nivel.Principal);
+            }
+            if (!Abierto) return;
         }
 
         Animar(Time.deltaTime);
         Dibujar();
+    }
+
+    // Abre con la palma izquierda quieta un momento. Despues de cerrar hay que bajarla antes.
+    void EsperarParaAbrir(Camera cam)
+    {
+        bool palma = GestureRecognizer.Izquierda == Gesto.Palma;
+        if (palma) sinPalmaDesde = Time.time;
+        else if (esperarSoltarPalma && Time.time - sinPalmaDesde >= SinPalmaParaReabrir) esperarSoltarPalma = false;
+
+        if (!palma || esperarSoltarPalma || pellizcando || cam == null || Partida.Terminada)
+        {
+            palmaDesde = -1f;
+            return;
+        }
+        if (palmaDesde < 0f) palmaDesde = Time.time;
+        if (Time.time - palmaDesde >= EsperaAbrir) Abrir(cam);
+    }
+
+    bool DebeCerrarse(Camera cam)
+    {
+        // Puno izquierdo: cerrar sin elegir.
+        if (GestureRecognizer.Izquierda == Gesto.Puno)
+        {
+            if (punoDesde < 0f) punoDesde = Time.time;
+            if (Time.time - punoDesde >= EsperaPuno) { Debug.Log("[AR] menu: cerrado con el puno"); return true; }
+        }
+        else punoDesde = -1f;
+
+        var ct = cam.transform;
+        if (Vector3.Angle(ct.forward, posRueda - ct.position) > AnguloMirada)
+        {
+            Debug.Log("[AR] menu: cerrado (ya no lo miras)");
+            return true;
+        }
+        if (Time.time - ultimoUso > TiempoSinUso)
+        {
+            Debug.Log("[AR] menu: cerrado (sin usar)");
+            return true;
+        }
+        return false;
+    }
+
+    // Pellizco de la mano derecha medido aqui, sin el retardo del reconocedor de gestos y con
+    // histeresis. true solo en el frame en que empieza un pellizco "armado" (tras soltar el anterior).
+    bool ActualizarPellizco()
+    {
+        var manos = RealidadMeta.Manos();
+        if (manos == null || !manos.rightHand.isTracked) return false;
+        Vector3 pulgar = default, indice = default;
+        if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.ThumbTip, out pulgar)) return false;
+        if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out indice)) return false;
+
+        float d = Vector3.Distance(pulgar, indice);
+        if (d > PellizcoAbre) ultimoAbierto = Time.time;
+
+        if (!pellizcando && d < PellizcoCierra)
+        {
+            pellizcando = true;
+            if (!pellizcoArmado) return false;
+            pellizcoArmado = false;
+            return true;
+        }
+        if (pellizcando && d > PellizcoAbre)
+        {
+            pellizcando = false;
+            pellizcoArmado = true;
+        }
+        return false;
+    }
+
+    void Guardar(int valor)
+    {
+        historial.Add(new Muestra { t = Time.time, i = valor });
+        while (historial.Count > 0 && historial[0].t < Time.time - 2f * MaxAntesDelPellizco) historial.RemoveAt(0);
+    }
+
+    // Al juntar los dedos la punta del indice se mueve: se usa lo apuntado justo antes de empezar
+    // a cerrarlos (como mucho MaxAntesDelPellizco atras). Si entonces no apuntaba a nada, lo de ahora.
+    int ApuntadaAlPellizcar()
+    {
+        float momento = Mathf.Max(ultimoAbierto, Time.time - MaxAntesDelPellizco);
+        int antes = -1;
+        foreach (var m in historial)
+        {
+            if (m.t > momento) break;
+            antes = m.i;
+        }
+        if (antes != -1) return antes;
+        return iluminada >= 0 ? iluminada : enCentro ? Centro : -1;
     }
 
     void Abrir(Camera cam)
@@ -158,6 +285,8 @@ public class MenuRadial : MonoBehaviour
         posRueda = ct.position + ct.forward * Distancia - ct.up * Bajada;
         rotRueda = Quaternion.LookRotation(posRueda - ct.position, ct.up);
         Abierto = true;
+        palmaDesde = -1f;
+        punoDesde = -1f;
         CambiarNivel(Nivel.Principal);
         Debug.Log("[AR] menu: abierto");
     }
@@ -167,8 +296,12 @@ public class MenuRadial : MonoBehaviour
         nivel = nuevo;
         Construir();
         abiertoEn = Time.time;
+        ultimoUso = Time.time;
         iluminada = -1;
-        iluminadaDesde = Time.time;
+        enCentro = false;
+        haySuave = false;
+        historial.Clear();
+        pellizcoArmado = !pellizcando; // el pellizco que ha cambiado de nivel no cuenta otra vez
         Debug.Log("[AR] menu: nivel " + nivel + " (" + opciones.Count + " opciones)");
     }
 
@@ -176,25 +309,21 @@ public class MenuRadial : MonoBehaviour
     {
         if (AbreSubmenu(o)) { CambiarNivel(o.submenu); return; }
         Debug.Log("[AR] menu: elegido " + o.nombre);
-        if (o.seQueda) { o.elegir(); return; }
         o.elegir();
-        esperarSoltarPalma = true; // no se vuelve a abrir hasta bajar la palma izquierda
-        Cerrar(false);
+        if (!o.seQueda) Cerrar();
     }
 
-    void Cerrar(bool elegirIluminada)
+    void Cerrar()
     {
         Abierto = false;
         libreDesde = Time.time + PausaTrasCerrar;
-        if (elegirIluminada && iluminada >= 0 && iluminada < opciones.Count
-            && !AbreSubmenu(opciones[iluminada]) && !opciones[iluminada].seQueda)
-        {
-            Debug.Log("[AR] menu: elegido " + opciones[iluminada].nombre + " (al cerrar la mano)");
-            opciones[iluminada].elegir();
-        }
+        esperarSoltarPellizco = pellizcando;
+        esperarSoltarPalma = true; // no se vuelve a abrir hasta bajar la palma izquierda
+        sinPalmaDesde = Time.time;
         if (rueda != null) Destroy(rueda.gameObject);
         rueda = null;
         iluminada = -1;
+        enCentro = false;
         Debug.Log("[AR] menu: cerrado");
     }
 
@@ -305,9 +434,9 @@ public class MenuRadial : MonoBehaviour
         ayuda = Texto(rueda, 0.075f, 0.05f, 0.45f, 0.02f, false);
         ayuda.transform.localPosition = new Vector3(0f, -(RadioExterior + 0.032f), -0.003f);
         ayuda.color = TextoTenue;
-        ayuda.text = nivel == Nivel.Principal ? "Apunta con el indice derecho y pellizca"
-                   : nivel == Nivel.Plantas ? "Apunta y pellizca  -  pellizca en el centro para volver"
-                   : "Pellizca para cambiar  -  pellizca en el centro para volver";
+        ayuda.text = nivel == Nivel.Principal ? "Apunta con el indice derecho y pellizca  -  centro: cerrar"
+                   : nivel == Nivel.Plantas ? "Apunta y pellizca  -  centro: volver"
+                   : "Pellizca para cambiar  -  centro: volver";
     }
 
     static bool AbreSubmenu(Opcion o) => o.submenu != Nivel.Principal;
@@ -376,23 +505,42 @@ public class MenuRadial : MonoBehaviour
         return new Vector3(Mathf.Sin(angulo) * radio, Mathf.Cos(angulo) * radio, z);
     }
 
-    // Sector al que apunta el indice derecho, o -1. 'enCentro' = el indice esta en la zona muerta.
-    int OpcionApuntada(out bool enCentro)
+    // Sector al que apunta el indice derecho, o -1. 'centro' = el indice esta en la zona muerta.
+    // La punta se suaviza; para cambiar de sector hay que entrar MargenSector grados en el nuevo y
+    // el centro tiene histeresis, asi que el temblor del tracking no hace saltar la iluminacion.
+    int OpcionApuntada(out bool centro)
     {
-        enCentro = false;
+        bool estabaEnCentro = enCentro; // 'centro' puede ser el propio campo enCentro
+        centro = false;
         var manos = RealidadMeta.Manos();
-        if (manos == null || !manos.rightHand.isTracked) return -1;
-        if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out Vector3 punta)) return -1;
+        if (manos == null || !manos.rightHand.isTracked) { haySuave = false; return -1; }
+        if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out Vector3 punta)) { haySuave = false; return -1; }
 
-        Vector3 local = rueda.InverseTransformPoint(punta); // ya en medidas de la rueda (incluye su escala)
+        float k = 1f - Mathf.Exp(-Time.deltaTime / Suavizado);
+        puntaSuave = haySuave ? Vector3.Lerp(puntaSuave, punta, k) : punta;
+        haySuave = true;
+
+        Vector3 local = rueda.InverseTransformPoint(puntaSuave); // ya en medidas de la rueda (incluye su escala)
         if (Mathf.Abs(local.z) > ProfundidadMax) return -1;
         var d = new Vector2(local.x, local.y);
-        if (d.magnitude < ZonaMuerta) { enCentro = true; return -1; }
+        float r = d.magnitude;
+        if (r > RadioExterior + FueraMax) return -1;
 
+        float limiteCentro = estabaEnCentro ? ZonaMuerta + MargenCentro : ZonaMuerta - MargenCentro;
+        if (r < limiteCentro) { centro = true; return -1; }
+
+        int n = opciones.Count;
+        float sector = 360f / n;
         float angulo = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg; // 0 = arriba, sentido horario
         if (angulo < 0f) angulo += 360f;
-        float sector = 360f / opciones.Count;
-        return Mathf.RoundToInt(angulo / sector) % opciones.Count;
+        int nuevo = Mathf.RoundToInt(angulo / sector) % n;
+
+        if (iluminada >= 0 && iluminada < n && nuevo != iluminada)
+        {
+            float desdeActual = Mathf.Abs(Mathf.DeltaAngle(angulo, iluminada * sector));
+            if (desdeActual < sector * 0.5f + MargenSector) return iluminada;
+        }
+        return nuevo;
     }
 
     // ---------- animacion y dibujo ----------
@@ -427,11 +575,10 @@ public class MenuRadial : MonoBehaviour
             Color fondo = Color.Lerp(actual ? FondoActual : Fondo, FondoIluminado, r);
             Arco(i * paso, paso, rIn, rOut, fondo, Mathf.Max(actual ? 0.55f : 0.12f, r));
 
-            // Franja de color; en "Plantas >" crece mientras se espera para abrir el submenu.
-            float espera = AbreSubmenu(o) && i == iluminada ? Mathf.Clamp01((Time.time - iluminadaDesde) / EsperaSubmenu) : 0f;
+            // Franja de color por fuera; mas ancha en el sector iluminado.
             Color acento = o.acento;
             acento.a = Mathf.Lerp(actual ? 0.95f : 0.5f, 1f, r);
-            Arco(i * paso, paso, rOut + 0.002f, rOut + 0.002f + AnchoCategoria * (1f + 2f * espera), acento, 0f);
+            Arco(i * paso, paso, rOut + 0.002f, rOut + 0.002f + AnchoCategoria * (1f + r), acento, 0f);
 
             Vector3 centroIcono = Polar(i * paso, RadioIcono + sale, -0.001f);
             Color tinta = Color.Lerp(o.icono == Icono.Ninguno ? TextoClaro : o.acento, TextoOscuro, r);
@@ -449,12 +596,17 @@ public class MenuRadial : MonoBehaviour
             o.etiqueta.color = Color.Lerp(TextoClaro, TextoOscuro, r);
         }
 
-        Circulo(Vector3.zero, RadioCentro, FondoCentro, 0.18f, true);
+        Circulo(Vector3.zero, RadioCentro, enCentro ? FondoActual : FondoCentro, enCentro ? 0.55f : 0.18f, true);
 
         if (iluminada >= 0)
         {
             titulo.text = opciones[iluminada].texto.Replace("  >", "");
             subtitulo.text = opciones[iluminada].categoria;
+        }
+        else if (enCentro && nivel == Nivel.Principal)
+        {
+            titulo.text = "Cerrar";
+            subtitulo.text = "PELLIZCA PARA CERRAR";
         }
         else if (nivel == Nivel.Plantas)
         {

@@ -16,9 +16,10 @@ dificultad de Ajustes cambia lo que tarda en secarse una planta normal: 70 s, 45
 
 | Qué | Cómo | Script |
 |---|---|---|
-| Abrir el menú | Mira la palma de la mano **izquierda**: la rueda aparece delante de ti y se queda quieta | `MenuRadial` |
-| Elegir en el menú | Lleva la punta del índice **derecho** hacia una opción (se ilumina) y pellizca con la derecha, o cierra la mano izquierda | `MenuRadial` |
-| Submenú de plantas | En el menú, apunta a **Plantas >** y pellizca (o quédate encima un momento). Pellizcar en el centro vuelve atrás | `MenuRadial` |
+| Abrir el menú | Mira la palma de la mano **izquierda** un momento: la rueda aparece delante de ti, se queda quieta y sigue abierta aunque bajes la mano | `MenuRadial` |
+| Elegir en el menú | Lleva la punta del índice **derecho** hacia una opción (se ilumina) y pellizca con la derecha. Cuenta lo que apuntabas antes de juntar los dedos; un pellizco = una elección | `MenuRadial` |
+| Cerrar el menú | Pellizca en el **centro** (menú principal), haz **puño** con la izquierda, deja de mirar la rueda o espera 12 s sin apuntar. Cerrar no elige nada | `MenuRadial` |
+| Submenú de plantas | En el menú, apunta a **Plantas >** y pellizca. Pellizcar en el centro vuelve atrás | `MenuRadial` |
 | Ajustes | En el menú, **Ajustes >**. Cada pellizco pasa al valor siguiente y el menú sigue abierto | `MenuRadial`, `Ajustes` |
 | Lanzar semilla (modo Semilla) | Pellizco con la derecha para coger, suelta el pellizco al lanzar | `SeedThrower` |
 | Regar (modo Regar) | Mano abierta con la palma hacia la planta (el dorso mira a tu cara) | `Regadera` |

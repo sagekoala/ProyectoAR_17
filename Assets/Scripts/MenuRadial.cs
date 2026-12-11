@@ -71,6 +71,7 @@ public class MenuRadial : MonoBehaviour
     const float EsperaPuno = 0.25f;       // puno izquierdo para cerrar
     const float PellizcoCierra = 0.035f;  // pulgar-indice: pellizco (como al coger semillas)
     const float PellizcoAbre = 0.045f;    // pulgar-indice: soltado (histeresis corta: pellizcos seguidos)
+    const float SinDerechaSuelta = 0.3f;  // s sin ver la mano derecha: el pellizco se da por soltado
     const float Pegajoso = 0.6f;          // s que la opcion iluminada aguanta si el indice sale o se pierde
     const float MaxAntesDelPellizco = 0.3f; // como mucho se mira tan atras para saber que se apuntaba
     const float Suavizado = 0.05f;        // s, filtro de la punta del indice
@@ -154,6 +155,8 @@ public class MenuRadial : MonoBehaviour
     bool pellizcando;
     bool pellizcoArmado = true;
     float ultimoAbierto;       // ultima vez con pulgar e indice bien separados
+    float derechaVistaEn;      // ultima vez que se vieron el pulgar y el indice derechos
+    bool pellizcoAhora;        // la mano derecha se ve y esta pellizcando en este frame
     int pegada = -1;           // ultima opcion (o Centro) apuntada de verdad
     float pegadaEn = -10f;
     Vector3 ultimoLocal;       // punta del indice en la rueda (para el log del pellizco)
@@ -239,9 +242,12 @@ public class MenuRadial : MonoBehaviour
         if (palma) sinPalmaDesde = Time.time;
         else if (esperarSoltarPalma && Time.time - sinPalmaDesde >= SinPalmaParaReabrir) esperarSoltarPalma = false;
 
-        // Con las tijeras (de cualquier mano) no se abre: al podar la izquierda puede parecer abierta.
-        bool tijeras = GestureRecognizer.Derecha == Gesto.Tijeras || GestureRecognizer.Izquierda == Gesto.Tijeras;
-        if (!palma || tijeras || esperarSoltarPalma || pellizcando || cam == null || Partida.Terminada)
+        // Podando con tijeras (de cualquier mano) no se abre: la izquierda puede parecer abierta.
+        // Tampoco con la derecha pellizcando de verdad ahora (cogiendo una semilla); una mano
+        // derecha relajada o perdida ya no bloquea la apertura.
+        bool tijeras = Seleccion.Modo == ModoMano.Podar
+            && (GestureRecognizer.Derecha == Gesto.Tijeras || GestureRecognizer.Izquierda == Gesto.Tijeras);
+        if (!palma || tijeras || esperarSoltarPalma || pellizcoAhora || cam == null || Partida.Terminada)
         {
             palmaDesde = -1f;
             return;
@@ -324,11 +330,30 @@ public class MenuRadial : MonoBehaviour
         bool vista = manos != null && manos.rightHand.isTracked
             && RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.ThumbTip, out pulgar)
             && RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out indice);
-        // Sin mano derecha no cambia nada: si vuelve con los dedos separados el pellizco se suelta.
-        if (!vista) return false;
+        pellizcoAhora = false;
+        if (!vista)
+        {
+            // Mano derecha perdida (fuera de la vista o cruzada con la izquierda): antes, un pellizco
+            // que no se veia soltar se quedaba "puesto" para siempre y no dejaba abrir el menu.
+            // Se da por soltado, pero hay que ver los dedos separados antes de que cuente otro.
+            if (pellizcando && Time.time - derechaVistaEn > SinDerechaSuelta)
+            {
+                pellizcando = false;
+                pellizcoArmado = false;
+            }
+            return false;
+        }
+        derechaVistaEn = Time.time;
 
         float d = Vector3.Distance(pulgar, indice);
-        if (d > PellizcoAbre) ultimoAbierto = Time.time;
+        pellizcoAhora = d < PellizcoCierra;
+        if (d > PellizcoAbre)
+        {
+            ultimoAbierto = Time.time;
+            pellizcando = false;
+            pellizcoArmado = true;
+            return false;
+        }
 
         if (!pellizcando && d < PellizcoCierra)
         {
@@ -340,11 +365,6 @@ public class MenuRadial : MonoBehaviour
             }
             pellizcoArmado = false;
             return true;
-        }
-        if (pellizcando && d > PellizcoAbre)
-        {
-            pellizcando = false;
-            pellizcoArmado = true;
         }
         return false;
     }

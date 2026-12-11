@@ -27,6 +27,10 @@ public class GestureRecognizer : MonoBehaviour
     public static Vector3 PalmaIzq { get; private set; }
     public static Vector3 NormalPalmaDer { get; private set; }
     public static Vector3 NormalPalmaIzq { get; private set; }
+    // Mano izquierda: dedos estirados (sin contar el pulgar, 0..4) y frame (Time.frameCount) en que
+    // se calcularon PalmaIzq y NormalPalmaIzq por ultima vez. Si la mano se pierde dejan de cambiar.
+    public static int EstiradosIzq { get; private set; }
+    public static int FramePalmaIzq { get; private set; } = -100;
 
     const float TiempoEstable = 0.12f;
     const float UmbralPellizco = 0.03f;
@@ -115,7 +119,13 @@ public class GestureRecognizer : MonoBehaviour
         Vector3 normalPalma = derecha ? -dorso : dorso;
         Vector3 centro = (muneca + mBase) * 0.5f;
         if (derecha) { PalmaDer = centro; NormalPalmaDer = normalPalma; }
-        else { PalmaIzq = centro; NormalPalmaIzq = normalPalma; }
+        else
+        {
+            PalmaIzq = centro;
+            NormalPalmaIzq = normalPalma;
+            EstiradosIzq = (ei ? 1 : 0) + (em ? 1 : 0) + (er ? 1 : 0) + (el ? 1 : 0);
+            FramePalmaIzq = Time.frameCount;
+        }
         float haciaCara = Vector3.Dot(normalPalma, (cam.transform.position - centro).normalized);
 
         // Texto solo para el log detallado: montarlo cada frame genera basura.

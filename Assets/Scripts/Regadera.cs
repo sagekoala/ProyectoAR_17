@@ -57,7 +57,7 @@ public class Regadera : MonoBehaviour
 
         MoverGotas(dt);
 
-        if ((der || izq) && Time.time >= proximoLog)
+        if (Registro.Detallado && (der || izq) && Time.time >= proximoLog)
         {
             proximoLog = Time.time + 1f;
             Debug.Log("[AR] regando: " + (der ? "der " : "") + (izq ? "izq " : "") + regadasLog +

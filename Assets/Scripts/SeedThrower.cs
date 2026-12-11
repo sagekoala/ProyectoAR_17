@@ -51,7 +51,7 @@ public class SeedThrower : MonoBehaviour
     {
         bool hayMano = LeerMano(out Vector3 punto, out float dist);
         if (hayMano && dist < distMin) distMin = dist;
-        if (Time.unscaledTime >= proximoLog)
+        if (Registro.Detallado && Time.unscaledTime >= proximoLog)
         {
             proximoLog = Time.unscaledTime + 2f;
             Debug.Log("[AR] semilla: mano=" + (hayMano ? "si" : "no") + " dist=" + dist.ToString("0.000") +
@@ -167,7 +167,7 @@ public class SeedThrower : MonoBehaviour
                 if (dSemilla > 0.3f && Punto(cabeza, haciaSemilla / dSemilla, out Vector3 hit))
                 {
                     float dSuperficie = Vector3.Distance(cabeza, hit);
-                    if (Time.frameCount % 15 == 0)
+                    if (Registro.Detallado && Time.frameCount % 15 == 0)
                         Debug.Log("[AR] semilla: vuelo dSemilla=" + dSemilla.ToString("0.00") + " dSuperficie=" + dSuperficie.ToString("0.00"));
                     if (dSemilla >= dSuperficie - 0.02f)
                     {
@@ -262,7 +262,14 @@ public class SeedThrower : MonoBehaviour
         if (hayProp) detalle += " [" + id + ": " + prop + "]";
 
         var r = t.GetComponent<Renderer>();
-        if (r != null && r.enabled && r.material.HasProperty("_BaseColor")) r.material.SetColor("_BaseColor", color);
+        if (r != null && r.enabled)
+        {
+            // Con un bloque de propiedades: r.material crearia una copia del material que no se libera.
+            var bloque = new MaterialPropertyBlock();
+            r.GetPropertyBlock(bloque);
+            bloque.SetColor("_BaseColor", color);
+            r.SetPropertyBlock(bloque);
+        }
 
         if (muere)
         {

@@ -71,7 +71,7 @@ public class GestureRecognizer : MonoBehaviour
         if (candidato != actual && Time.time - desde >= TiempoEstable)
         {
             if (derecha) Derecha = candidato; else Izquierda = candidato;
-            Debug.Log("[AR] gesto: " + (derecha ? "Derecha" : "Izquierda") + "=" + candidato + " (" + info + ")");
+            if (Registro.Detallado) Debug.Log("[AR] gesto: " + (derecha ? "Derecha" : "Izquierda") + "=" + candidato + " (" + info + ")");
             GestoCambiado?.Invoke(candidato, derecha);
         }
     }
@@ -109,7 +109,6 @@ public class GestureRecognizer : MonoBehaviour
         bool em = Estirado(mBase, mPunta, muneca);
         bool er = Estirado(rBase, rPunta, muneca);
         bool el = Estirado(lBase, lPunta, muneca);
-        string dedos = (ei ? "1" : "0") + (em ? "1" : "0") + (er ? "1" : "0") + (el ? "1" : "0");
 
         // Normal de la palma. cross(indice, menique) apunta al dorso en la mano derecha.
         Vector3 dorso = Vector3.Cross(iBase - muneca, lBase - muneca).normalized;
@@ -119,7 +118,11 @@ public class GestureRecognizer : MonoBehaviour
         else { PalmaIzq = centro; NormalPalmaIzq = normalPalma; }
         float haciaCara = Vector3.Dot(normalPalma, (cam.transform.position - centro).normalized);
 
-        info = "dedos=" + dedos + " palma.cara=" + haciaCara.ToString("0.00");
+        // Texto solo para el log detallado: montarlo cada frame genera basura.
+        info = Registro.Detallado
+            ? "dedos=" + (ei ? "1" : "0") + (em ? "1" : "0") + (er ? "1" : "0") + (el ? "1" : "0") +
+              " palma.cara=" + haciaCara.ToString("0.00")
+            : "";
 
         if (Vector3.Distance(pulgar, iPunta) < UmbralPellizco) return Gesto.Pellizco;
         if (ei && em && !er && !el) return Gesto.Tijeras;

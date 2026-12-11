@@ -97,3 +97,8 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
 `[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`.
+
+Los logs muy frecuentes (cada cambio de gesto, el vuelo de las semillas, la mano cada 2 s y el
+riego cada segundo) están apagados por defecto: en el editor, miles de líneas en la consola hacen
+que el Play vaya cada vez más lento. Para verlos, `Registro.Detallado = true` en
+`Assets/Scripts/Registro.cs`.

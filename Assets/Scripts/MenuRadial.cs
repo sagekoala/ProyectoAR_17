@@ -30,7 +30,7 @@ public class MenuRadial : MonoBehaviour
 {
     // Medidas en metros, de la rueda sin escalar (se dibuja a Escala).
     const float Escala = 0.6f;            // en la mano: unos 10 cm de radio
-    const float SobrePalma = 0.07f;       // separacion de la palma, hacia ti
+    const float SobrePalma = 0.1f;        // separacion de la palma, hacia ti
     const float SuavizadoMano = 0.05f;    // s, filtro de la posicion de la mano
     const float PalmaMinima = 0.15f;      // cos: la palma tiene que mirarte al menos esto para seguir abierta
     const float GraciaSinPalma = 0.35f;   // s sin palma (o sin mano) antes de cerrar
@@ -104,6 +104,7 @@ public class MenuRadial : MonoBehaviour
     }
 
     readonly List<Opcion> opciones = new List<Opcion>();
+    readonly Dictionary<string, Transform> vistas = new Dictionary<string, Transform>();
     readonly List<Vector3> v = new List<Vector3>();
     readonly List<Color> c = new List<Color>();
     readonly List<Vector2> uv = new List<Vector2>();
@@ -338,8 +339,7 @@ public class MenuRadial : MonoBehaviour
         esperarSoltarPellizco = pellizcando;
         esperarSoltarPalma = true; // no se vuelve a abrir hasta bajar la palma izquierda
         sinPalmaDesde = Time.time;
-        if (rueda != null) Destroy(rueda.gameObject);
-        rueda = null;
+        QuitarRueda();
         iluminada = -1;
         enCentro = false;
         Debug.Log("[AR] menu: cerrado");
@@ -347,9 +347,36 @@ public class MenuRadial : MonoBehaviour
 
     // ---------- opciones ----------
 
+    // Destruye la rueda, pero guarda las miniaturas (crearlas otra vez cada vez que se abre el
+    // submenu de plantas da un tiron).
+    void QuitarRueda()
+    {
+        foreach (var o in opciones)
+        {
+            if (o.miniatura == null) continue;
+            o.miniatura.SetParent(transform, false);
+            o.miniatura.gameObject.SetActive(false);
+            o.miniatura = null;
+        }
+        if (rueda != null) Destroy(rueda.gameObject);
+        rueda = null;
+    }
+
+    Transform Miniatura(string planta)
+    {
+        if (vistas.TryGetValue(planta, out var t) && t != null)
+        {
+            t.gameObject.SetActive(true);
+            return t;
+        }
+        t = PlantaModelo.Vista(planta, TamVista);
+        if (t != null) vistas[planta] = t;
+        return t;
+    }
+
     void Construir()
     {
-        if (rueda != null) Destroy(rueda.gameObject);
+        QuitarRueda();
         opciones.Clear();
 
         if (nivel == Nivel.Principal)
@@ -417,8 +444,12 @@ public class MenuRadial : MonoBehaviour
 
         var forma = new GameObject("Forma");
         forma.transform.SetParent(rueda, false);
-        malla = new Mesh { name = "MenuRadial" };
-        malla.MarkDynamic();
+        // Una sola malla para siempre: una nueva en cada apertura no se liberaria al destruir la rueda.
+        if (malla == null)
+        {
+            malla = new Mesh { name = "MenuRadial" };
+            malla.MarkDynamic();
+        }
         forma.AddComponent<MeshFilter>().sharedMesh = malla;
         var mr = forma.AddComponent<MeshRenderer>();
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -435,7 +466,7 @@ public class MenuRadial : MonoBehaviour
             o.etiqueta.text = Etiqueta(o);
             if (o.vista != null)
             {
-                o.miniatura = PlantaModelo.Vista(o.vista, TamVista);
+                o.miniatura = Miniatura(o.vista);
                 if (o.miniatura != null)
                 {
                     o.miniatura.SetParent(rueda, false);

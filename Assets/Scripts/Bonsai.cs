@@ -49,6 +49,17 @@ public class Bonsai : MonoBehaviour
         return b;
     }
 
+    // Copia quieta para ensenarla (menu): ya crecida, sin sed, no cuenta como planta ni se poda.
+    public static GameObject Vista()
+    {
+        var go = new GameObject("Vista Bonsai");
+        var b = go.AddComponent<Bonsai>();
+        b.Construir();
+        Destroy(b);
+        go.transform.localScale = Vector3.one;
+        return go;
+    }
+
     // Poda: quita la copa que este cerca de 'punto'. Devuelve true si corto algo.
     public static bool Podar(Vector3 punto, float radio)
     {

@@ -36,6 +36,17 @@ public class Enredadera : MonoBehaviour
         return e;
     }
 
+    // Copia quieta para ensenarla (menu): ya crecida, sin sed y no cuenta como planta.
+    public static GameObject Vista()
+    {
+        var go = new GameObject("Vista Enredadera");
+        var e = go.AddComponent<Enredadera>();
+        e.Construir(Vector3.up);
+        foreach (var p in e.piezas) p.SetActive(true);
+        Destroy(e);
+        return go;
+    }
+
     void Construir(Vector3 n)
     {
         nacio = Time.time;

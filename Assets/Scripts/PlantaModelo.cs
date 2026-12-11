@@ -89,6 +89,38 @@ public class PlantaModelo : MonoBehaviour
         Debug.Log("[AR] planta: " + nombre + " (modelo)");
     }
 
+    // Copia quieta de una planta para el menu, centrada en el origen y de 'tam' metros en su lado
+    // mayor. Sin sed ni colliders, no cuenta como planta. null si el modelo no esta.
+    public static Transform Vista(string nombre, float tam)
+    {
+        GameObject obj;
+        if (nombre == "Bonsai") obj = Bonsai.Vista();
+        else if (nombre == "Enredadera") obj = Enredadera.Vista();
+        else
+        {
+            var prefab = Cargar(nombre);
+            if (prefab == null) return null;
+            obj = Instantiate(prefab);
+            obj.transform.localPosition = Vector3.zero;
+        }
+        foreach (var c in obj.GetComponentsInChildren<Collider>()) Destroy(c);
+        foreach (var r in obj.GetComponentsInChildren<Renderer>())
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        var raiz = new GameObject("Vista " + nombre).transform;
+        var ajuste = new GameObject("Ajuste").transform;
+        ajuste.SetParent(raiz, false);
+        obj.transform.SetParent(ajuste, false);
+        if (LimitesLocales(raiz, obj, out Bounds b))
+        {
+            float lado = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            float s = lado > 1e-4f ? tam / lado : 1f;
+            ajuste.localScale = Vector3.one * s;
+            ajuste.localPosition = -b.center * s;
+        }
+        return raiz;
+    }
+
     // Caja de los renderers del modelo en el espacio local de 'raiz' (que aun tiene escala 1).
     static bool LimitesLocales(Transform raiz, GameObject modelo, out Bounds b)
     {

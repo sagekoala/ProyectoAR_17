@@ -12,15 +12,15 @@ using UnityEngine.XR.Hands;
 //   Ajustes: dificultad, escala de las plantas, oclusion, manos que tapan y ver la sala. Cada
 //   pellizco pasa al valor siguiente y el menu sigue abierto (ver Ajustes).
 // Manejo (pensado para que no haya aperturas ni elecciones sin querer):
-//   - Mira la palma de la mano IZQUIERDA un momento: la rueda aparece delante de ti, se queda
-//     quieta y sigue abierta aunque bajes la mano.
+//   - Mira la palma de la mano IZQUIERDA: la rueda aparece encima de ella, mirandote, y la sigue
+//     (suavizada). Bajar o girar la mano cierra el menu, con un pequeno margen para que un fallo
+//     momentaneo del tracking no lo cierre.
 //   - Lleva la punta del indice DERECHO hacia un sector: se ilumina. La punta se suaviza y hay
 //     margen entre sectores, asi que el temblor del tracking no hace saltar la iluminacion.
 //   - Pellizca con la derecha para elegir. El pellizco se mide aqui (pulgar-indice, con
 //     histeresis) y se elige lo que apuntabas antes de empezar a juntar los dedos. Un pellizco =
 //     una eleccion. En el centro: cierra (menu principal) o vuelve atras (submenus).
-//   - Tambien se cierra con el puno izquierdo, dejando de mirar la rueda o sin apuntar un rato.
-//     Cerrar nunca elige nada.
+//   - Tambien se cierra con el puno izquierdo. Cerrar nunca elige nada.
 //   - Tras cerrar, ni las semillas ni el riego reaccionan hasta soltar el pellizco.
 // Dibujo: una malla generada cada frame (sectores translucidos con borde e iconos planos) con
 // Resources/MenuRadial (shader ProyectoAR/MenuRadial), textos TextMeshPro y las miniaturas.
@@ -28,9 +28,12 @@ using UnityEngine.XR.Hands;
 // Log: [AR] menu
 public class MenuRadial : MonoBehaviour
 {
-    // Medidas en metros.
-    const float Distancia = 0.5f;         // delante de los ojos
-    const float Bajada = 0.06f;           // un poco por debajo de la mirada
+    // Medidas en metros, de la rueda sin escalar (se dibuja a Escala).
+    const float Escala = 0.6f;            // en la mano: unos 10 cm de radio
+    const float SobrePalma = 0.07f;       // separacion de la palma, hacia ti
+    const float SuavizadoMano = 0.05f;    // s, filtro de la posicion de la mano
+    const float PalmaMinima = 0.15f;      // cos: la palma tiene que mirarte al menos esto para seguir abierta
+    const float GraciaSinPalma = 0.35f;   // s sin palma (o sin mano) antes de cerrar
     const float RadioInterior = 0.07f;
     const float RadioExterior = 0.17f;
     const float RadioCentro = 0.06f;
@@ -48,11 +51,8 @@ public class MenuRadial : MonoBehaviour
     const float DuracionApertura = 0.15f;
     const float DuracionResalte = 0.08f;
     const float PausaTrasCerrar = 0.4f;   // las manos no lanzan ni riegan justo despues de cerrar
-    const float EsperaAbrir = 0.2f;       // palma izquierda quieta antes de abrir
     const float SinPalmaParaReabrir = 0.3f; // tras cerrar, la palma tiene que bajar este tiempo
     const float EsperaPuno = 0.25f;       // puno izquierdo para cerrar
-    const float TiempoSinUso = 12f;       // se cierra solo si no se apunta en este tiempo
-    const float AnguloMirada = 75f;       // se cierra si la rueda queda tan lejos de la mirada
     const float PellizcoCierra = 0.03f;   // pulgar-indice: pellizco
     const float PellizcoAbre = 0.05f;     // pulgar-indice: soltado (histeresis)
     const float MaxAntesDelPellizco = 0.3f; // como mucho se mira tan atras para saber que se apuntaba
@@ -124,7 +124,7 @@ public class MenuRadial : MonoBehaviour
     int iluminada = -1;
     bool enCentro;
     float abiertoEn;
-    float ultimoUso;
+    float conPalmaHasta;      // ultima vez que la palma izquierda se veia y te miraba
     float palmaDesde = -1f;
     float sinPalmaDesde;
     float punoDesde = -1f;
@@ -169,10 +169,10 @@ public class MenuRadial : MonoBehaviour
             Cerrar();
             return;
         }
+        SeguirMano(cam, false);
 
         iluminada = OpcionApuntada(out enCentro);
         Guardar(iluminada >= 0 ? iluminada : enCentro ? Centro : -1);
-        if (iluminada >= 0 || enCentro) ultimoUso = Time.time;
 
         if (pellizcoNuevo)
         {
@@ -203,7 +203,7 @@ public class MenuRadial : MonoBehaviour
             return;
         }
         if (palmaDesde < 0f) palmaDesde = Time.time;
-        if (Time.time - palmaDesde >= EsperaAbrir) Abrir(cam);
+        Abrir(cam); // el reconocedor ya pide que la palma dure un instante
     }
 
     bool DebeCerrarse(Camera cam)
@@ -216,18 +216,37 @@ public class MenuRadial : MonoBehaviour
         }
         else punoDesde = -1f;
 
-        var ct = cam.transform;
-        if (Vector3.Angle(ct.forward, posRueda - ct.position) > AnguloMirada)
+        // Palma izquierda a la vista y mirandote (mas permisivo que el gesto Palma); si falta un
+        // momento, se aguanta.
+        if (PalmaPresente(cam)) conPalmaHasta = Time.time;
+        else if (Time.time - conPalmaHasta > GraciaSinPalma)
         {
-            Debug.Log("[AR] menu: cerrado (ya no lo miras)");
-            return true;
-        }
-        if (Time.time - ultimoUso > TiempoSinUso)
-        {
-            Debug.Log("[AR] menu: cerrado (sin usar)");
+            Debug.Log("[AR] menu: cerrado (bajaste la mano)");
             return true;
         }
         return false;
+    }
+
+    static bool PalmaPresente(Camera cam)
+    {
+        var manos = RealidadMeta.Manos();
+        if (manos == null || !manos.leftHand.isTracked) return false;
+        Vector3 haciaCara = (cam.transform.position - GestureRecognizer.PalmaIzq).normalized;
+        return Vector3.Dot(GestureRecognizer.NormalPalmaIzq, haciaCara) > PalmaMinima;
+    }
+
+    // Coloca la rueda encima de la palma izquierda, de cara a ti. Sin palma se queda donde estaba.
+    void SeguirMano(Camera cam, bool deGolpe)
+    {
+        if (PalmaPresente(cam))
+        {
+            Vector3 objetivo = GestureRecognizer.PalmaIzq + GestureRecognizer.NormalPalmaIzq * SobrePalma;
+            float k = deGolpe ? 1f : 1f - Mathf.Exp(-Time.deltaTime / SuavizadoMano);
+            posRueda = Vector3.Lerp(posRueda, objetivo, k);
+        }
+        var ct = cam.transform;
+        rotRueda = Quaternion.LookRotation(posRueda - ct.position, ct.up);
+        if (rueda != null) rueda.SetPositionAndRotation(posRueda, rotRueda);
     }
 
     // Pellizco de la mano derecha medido aqui, sin el retardo del reconocedor de gestos y con
@@ -281,9 +300,9 @@ public class MenuRadial : MonoBehaviour
 
     void Abrir(Camera cam)
     {
-        var ct = cam.transform;
-        posRueda = ct.position + ct.forward * Distancia - ct.up * Bajada;
-        rotRueda = Quaternion.LookRotation(posRueda - ct.position, ct.up);
+        posRueda = GestureRecognizer.PalmaIzq + GestureRecognizer.NormalPalmaIzq * SobrePalma;
+        SeguirMano(cam, true);
+        conPalmaHasta = Time.time;
         Abierto = true;
         palmaDesde = -1f;
         punoDesde = -1f;
@@ -296,7 +315,6 @@ public class MenuRadial : MonoBehaviour
         nivel = nuevo;
         Construir();
         abiertoEn = Time.time;
-        ultimoUso = Time.time;
         iluminada = -1;
         enCentro = false;
         haySuave = false;
@@ -395,6 +413,7 @@ public class MenuRadial : MonoBehaviour
         rueda = new GameObject("Rueda").transform;
         rueda.SetParent(transform, false);
         rueda.SetPositionAndRotation(posRueda, rotRueda);
+        rueda.localScale = Vector3.one * (Escala * 0.8f); // como al empezar la animacion de abrir
 
         var forma = new GameObject("Forma");
         forma.transform.SetParent(rueda, false);
@@ -554,7 +573,7 @@ public class MenuRadial : MonoBehaviour
         }
         float a = Mathf.Clamp01((Time.time - abiertoEn) / DuracionApertura);
         float s = 1f - (1f - a) * (1f - a);                 // sale rapido y frena
-        rueda.localScale = Vector3.one * Mathf.Lerp(0.8f, 1f, s);
+        rueda.localScale = Vector3.one * (Escala * Mathf.Lerp(0.8f, 1f, s));
     }
 
     void Dibujar()

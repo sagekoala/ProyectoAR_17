@@ -21,7 +21,9 @@ public class Oclusion : MonoBehaviour
     const float EsperaEditor = 3f;
 
     static EnvironmentDepthManager profundidad;
-    static ModoOclusion modo = ModoOclusion.Suave;
+    // Dura por defecto: la suave hace cada frame una pasada extra de preprocesado de la profundidad
+    // (EnvironmentDepthManager.PreprocessDepthTexture) y va peor de rendimiento, sobre todo por Link.
+    static ModoOclusion modo = ModoOclusion.Dura;
     static bool manosTapan;
     static Material plantilla;
     static readonly Dictionary<Material, Material> convertidos = new Dictionary<Material, Material>();

@@ -53,7 +53,7 @@ apuntando (en las plantas, si beben poco o mucho) o, si no, lo que tiene la mano
 |---|---|---|
 | Dificultad | Fácil / Normal / Difícil | Segundos hasta secarse: 70 / 45 / 30 |
 | Escala | Pequeñas / Normales / Grandes | x0,6 / x1 / x1,6, también las ya plantadas |
-| Oclusión | Suave / Dura / No | Cómo se esconde lo virtual detrás de lo real. "(sala)" = no llega profundidad y tapa la malla de la sala; "(sin prof.)" = no hay ni profundidad ni sala, no se esconde nada |
+| Oclusión | Dura (por defecto) / No / Suave | Cómo se esconde lo virtual detrás de lo real. La suave tiene bordes más bonitos pero hace una pasada extra cada frame y va más lenta, sobre todo por Link. "(sala)" = no llega profundidad y tapa la malla de la sala; "(sin prof.)" = no hay ni profundidad ni sala, no se esconde nada |
 | Manos tapan | Sí / No | Si las manos reales esconden lo virtual. Por defecto No, para ver la semilla entre los dedos |
 | Ver sala | Sí / No | Enseña la malla de la sala de MRUK (`EffectMesh - Global Mesh`), si las gafas dan la sala (`Sala`) |
 

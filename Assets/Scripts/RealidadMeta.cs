@@ -16,6 +16,11 @@ public static class RealidadMeta
 {
     static EnvironmentRaycastManager rayos;
     static bool avisoNoSoportado;
+
+    // EnvironmentRaycastManager.IsSupported guarda su primera respuesta durante toda la partida.
+    // En el editor por Link el runtime tarda en arrancar: si se pregunta en los primeros frames
+    // puede quedarse en 'no soportado' para siempre. Por eso alli se espera un poco.
+    const float EsperaLink = 3f;
     static XRHandSubsystem manos;
     static float proximoAvisoManos;
 
@@ -46,12 +51,17 @@ public static class RealidadMeta
         rayos = Object.FindAnyObjectByType<EnvironmentRaycastManager>();
         if (rayos != null) return rayos;
 
+        if (Application.isEditor && Time.unscaledTime < EsperaLink) return null;
+
         if (!EnvironmentRaycastManager.IsSupported)
         {
             if (!avisoNoSoportado)
             {
                 avisoNoSoportado = true;
-                Debug.LogError("[Meta] EnvironmentRaycastManager no soportado en este dispositivo: las semillas no chocaran");
+                Debug.LogError(Application.isEditor
+                    ? "[Meta] Sin profundidad por Link: las semillas no chocaran. En la app Meta Quest Link del PC " +
+                      "activa 'Passthrough over Meta Quest Link' y 'Spatial Data over Meta Quest Link' y vuelve a darle a Play."
+                    : "[Meta] EnvironmentRaycastManager no soportado en este dispositivo: las semillas no chocaran");
             }
             return null;
         }

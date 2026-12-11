@@ -31,7 +31,7 @@ public class Enredadera : MonoBehaviour
         go.transform.position = punto;
         var e = go.AddComponent<Enredadera>();
         e.Construir(normal.sqrMagnitude > 1e-8f ? normal.normalized : Vector3.up);
-        go.AddComponent<Sed>();
+        go.AddComponent<Sed>().Ritmo = Sed.RitmoDe("Enredadera");
         todas.Add(e);
         return e;
     }
@@ -128,6 +128,7 @@ public class Enredadera : MonoBehaviour
 
     void Update()
     {
+        transform.localScale = Vector3.one * Ajustes.EscalaPlantas;
         int objetivo = Mathf.Min(piezas.Count, Mathf.FloorToInt((Time.time - nacio) / Intervalo * 1.5f) + 1);
         while (activas < objetivo)
         {

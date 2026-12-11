@@ -8,6 +8,10 @@ Lanza semillas a la sala real para que brote una planta. Las plantas gastan agua
 marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida. El marcador
 (arriba) muestra plantas vivas, secas, el tiempo y lo que tiene la mano derecha.
 
+Cada planta bebe distinto (`Sed.RitmoDe`): el cactus casi nada (x0,45), la seta mucho (x1,4),
+flores y enredadera algo más (x1,2). Podar un bonsái le quita algo de sed (+15 % de agua). La
+dificultad de Ajustes cambia lo que tarda en secarse una planta normal: 70 s, 45 s o 30 s.
+
 ## Controles
 
 | Qué | Cómo | Script |
@@ -15,6 +19,7 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
 | Abrir el menú | Mira la palma de la mano **izquierda**: la rueda aparece delante de ti y se queda quieta | `MenuRadial` |
 | Elegir en el menú | Lleva la punta del índice **derecho** hacia una opción (se ilumina) y pellizca con la derecha, o cierra la mano izquierda | `MenuRadial` |
 | Submenú de plantas | En el menú, apunta a **Plantas >** y pellizca (o quédate encima un momento). Pellizcar en el centro vuelve atrás | `MenuRadial` |
+| Ajustes | En el menú, **Ajustes >**. Cada pellizco pasa al valor siguiente y el menú sigue abierto | `MenuRadial`, `Ajustes` |
 | Lanzar semilla (modo Semilla) | Pellizco con la derecha para coger, suelta el pellizco al lanzar | `SeedThrower` |
 | Regar (modo Regar) | Mano abierta con la palma hacia la planta (el dorso mira a tu cara) | `Regadera` |
 | Podar (modo Podar) | Gesto de tijeras sobre la copa de un bonsái | `BonsaiCortador` |
@@ -28,6 +33,7 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
 - **Semillas** (icono de semilla, verde): la mano derecha lanza la planta elegida.
 - **Regar** (gota, azul) y **Podar** (tijeras, naranja): cambian lo que hace la mano derecha.
 - **Plantas >** (brote): abre el submenú de plantas.
+- **Ajustes >** (engranaje): abre el submenú de ajustes.
 
 **Submenú de plantas (con una miniatura 3D girando de cada una):**
 
@@ -38,7 +44,17 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
   aparecen si están sus modelos en `Assets/Resources/Plantas/` (ver `docs/PLANTAS.md`).
 
 Elegir una planta deja la mano en modo Semillas. El centro de la rueda muestra lo que se está
-apuntando o, si no, lo que tiene la mano.
+apuntando (en las plantas, si beben poco o mucho) o, si no, lo que tiene la mano.
+
+**Submenú de ajustes** (cada uno muestra su valor debajo del nombre):
+
+| Ajuste | Valores | Qué hace |
+|---|---|---|
+| Dificultad | Fácil / Normal / Difícil | Segundos hasta secarse: 70 / 45 / 30 |
+| Escala | Pequeñas / Normales / Grandes | x0,6 / x1 / x1,6, también las ya plantadas |
+| Oclusión | Suave / Dura / No | Cómo se esconde lo virtual detrás de lo real. "(sin prof.)" = no llega profundidad |
+| Manos tapan | Sí / No | Si las manos reales esconden lo virtual. Por defecto No, para ver la semilla entre los dedos |
+| Ver sala | Sí / No | Enseña la malla de la sala de MRUK (`EffectMesh - Global Mesh`), si las gafas dan la sala |
 
 ## Oclusión
 
@@ -62,7 +78,8 @@ Para centrarse en el juego, `feat/juego` no lleva nada de la malla de la sala:
 - Fuera los scripts `MallaRespaldo`, `MallaProfundidad`, `AlinearSala`, `GuardarSala`,
   `EstadoSala` (texto amarillo), `ConfigurarMallaMRUK` y la sala guardada `SalaGafas.json`.
 - En `MallaMRUK.unity`: el bloque *EffectMesh - Global Mesh* está desactivado, MRUK carga la sala
-  solo del dispositivo (sin JSON) y el origen de seguimiento vuelve a *Floor Level*.
+  solo del dispositivo (sin JSON) y el origen de seguimiento vuelve a *Floor Level*. Al arrancar,
+  `Ajustes` lo activa oculto para que **Ver sala** pueda enseñarlo.
 - Fuera los textos de depuración: `SurfaceProbe`, el texto de gestos y las etiquetas de las
   semillas. Los datos siguen en el log.
 
@@ -72,4 +89,4 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 ## Log (adb logcat)
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
-`[AR] oclusion`.
+`[AR] oclusion`, `[AR] ajustes`.

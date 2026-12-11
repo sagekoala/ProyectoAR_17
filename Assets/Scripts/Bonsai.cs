@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Un bonsai hecho con formas simples: tronco en 3 tramos y copas verdes.
-// Crece en unos segundos. Se puede podar con el gesto de tijeras: la copa cortada vuelve a crecer.
+// Crece en unos segundos. Se puede podar con el gesto de tijeras: la copa cortada vuelve a crecer
+// y la poda le quita algo de sed.
 public class Bonsai : MonoBehaviour
 {
     const float DuracionCrecer = 6f;
     const float EsperaRebrote = 8f;
     const float DuracionRebrote = 4f;
+    const float AguaAlPodar = 0.15f;  // agua que se ahorra cada vez que se poda
     const int MaxBonsais = 8;
 
     class Hoja
@@ -44,7 +46,7 @@ public class Bonsai : MonoBehaviour
             go.transform.rotation = Quaternion.FromToRotation(Vector3.up, normal.normalized) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
         var b = go.AddComponent<Bonsai>();
         b.Construir();
-        go.AddComponent<Sed>();
+        go.AddComponent<Sed>().Ritmo = Sed.RitmoDe("Bonsai");
         todos.Add(b);
         return b;
     }
@@ -67,15 +69,21 @@ public class Bonsai : MonoBehaviour
         foreach (var b in todos)
         {
             if (b == null) continue;
+            bool esteBonsai = false;
             foreach (var h in b.hojas)
             {
                 if (h.t == null || b.Rebrote(h) < 0.5f) continue;
                 if (Vector3.Distance(h.t.position, punto) < radio)
                 {
                     h.cortadaEn = Time.time;
-                    corto = true;
+                    esteBonsai = true;
                 }
             }
+            if (!esteBonsai) continue;
+            corto = true;
+            // Podado gasta menos agua: le quita algo de sed.
+            var sed = b.GetComponent<Sed>();
+            if (sed != null) sed.Aliviar(AguaAlPodar);
         }
         return corto;
     }
@@ -158,7 +166,7 @@ public class Bonsai : MonoBehaviour
     {
         float t = Mathf.Clamp01((Time.time - nacio) / DuracionCrecer);
         float suave = t * t * (3f - 2f * t);
-        transform.localScale = Vector3.one * Mathf.Lerp(0.05f, 1f, suave);
+        transform.localScale = Vector3.one * (Mathf.Lerp(0.05f, 1f, suave) * Ajustes.EscalaPlantas);
 
         foreach (var h in hojas)
         {

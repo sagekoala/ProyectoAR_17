@@ -86,7 +86,7 @@ public class PlantaModelo : MonoBehaviour
         var planta = raiz.AddComponent<PlantaModelo>();
         planta.nacio = Time.time;
         raiz.transform.localScale = Vector3.one * 0.05f;
-        raiz.AddComponent<Sed>();
+        raiz.AddComponent<Sed>().Ritmo = Sed.RitmoDe(nombre);
         todas.Add(planta);
         Debug.Log("[AR] planta: " + nombre + " (modelo)");
     }
@@ -147,6 +147,6 @@ public class PlantaModelo : MonoBehaviour
     {
         float t = Mathf.Clamp01((Time.time - nacio) / DuracionCrecer);
         float suave = t * t * (3f - 2f * t);
-        transform.localScale = Vector3.one * Mathf.Lerp(0.05f, 1f, suave);
+        transform.localScale = Vector3.one * (Mathf.Lerp(0.05f, 1f, suave) * Ajustes.EscalaPlantas);
     }
 }

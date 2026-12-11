@@ -4,18 +4,20 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Hands;
 
-// Menu radial con las manos, en dos niveles:
-//   Principal (acciones, con iconos): Semillas (lanzar la planta elegida), Regar, Podar y
-//   Plantas > (abre el submenu).
+// Menu radial con las manos, en tres niveles:
+//   Principal (acciones, con iconos): Semillas (lanzar la planta elegida), Regar, Podar,
+//   Plantas > y Ajustes > (abren los submenus).
 //   Plantas (con una miniatura 3D de cada planta): Auto, Bonsai, Enredadera y los modelos que
 //   esten en Resources/Plantas (ver docs/PLANTAS.md). Elegir una deja la mano en modo Semillas.
+//   Ajustes: dificultad, escala de las plantas, oclusion, manos que tapan y ver la sala. Cada
+//   pellizco pasa al valor siguiente y el menu sigue abierto (ver Ajustes).
 // Manejo:
 //   - Mira la palma de la mano IZQUIERDA: la rueda aparece delante de ti y se queda quieta.
 //   - Lleva la punta del indice DERECHO hacia un sector: se ilumina (centro = zona muerta).
-//   - Pellizca con la derecha para elegir. En "Plantas >" tambien basta con quedarse encima un
-//     momento. En el submenu, pellizcar en el centro vuelve atras.
+//   - Pellizca con la derecha para elegir. En "Plantas >" y "Ajustes >" tambien basta con
+//     quedarse encima un momento. En un submenu, pellizcar en el centro vuelve atras.
 //   - Cerrar o girar la mano izquierda cierra el menu (y elige lo iluminado, si es una accion
-//     o una planta).
+//     o una planta; los ajustes solo cambian con el pellizco).
 // Dibujo: una malla generada cada frame (sectores translucidos con borde e iconos planos) con
 // Resources/MenuRadial (shader ProyectoAR/MenuRadial), textos TextMeshPro y las miniaturas.
 // No se abre con la partida terminada. Se crea solo al cargar la escena. Ver Seleccion.
@@ -41,7 +43,7 @@ public class MenuRadial : MonoBehaviour
     const int PasosCirculo = 48;
     const float DuracionApertura = 0.15f;
     const float DuracionResalte = 0.08f;
-    const float EsperaSubmenu = 0.6f;     // segundos encima de "Plantas >" para abrirlo
+    const float EsperaSubmenu = 0.6f;     // segundos encima de "Plantas >" o "Ajustes >" para abrirlo
     const float PausaTrasCerrar = 0.6f;   // las manos no lanzan ni riegan justo despues de elegir
 
     static readonly Color Fondo = new Color(0.05f, 0.06f, 0.07f, 0.8f);
@@ -62,8 +64,8 @@ public class MenuRadial : MonoBehaviour
     public static bool Ocupado => Abierto || Time.time < libreDesde;
     static float libreDesde;
 
-    enum Nivel { Principal, Plantas }
-    enum Icono { Ninguno, Semilla, Gota, Tijeras, Brote, Auto }
+    enum Nivel { Principal, Plantas, Ajustes }
+    enum Icono { Ninguno, Semilla, Gota, Tijeras, Brote, Auto, Engranaje }
 
     class Opcion
     {
@@ -73,7 +75,9 @@ public class MenuRadial : MonoBehaviour
         public Color acento;
         public Icono icono;
         public string vista;        // planta de la que ensenar una miniatura (o null)
-        public bool abreSubmenu;
+        public Nivel submenu = Nivel.Principal; // distinto de Principal: abre ese submenu
+        public bool seQueda;        // ajuste: cambia de valor y el menu sigue abierto
+        public Func<string> valor;  // valor actual del ajuste (o null)
         public Action elegir;
         public Func<bool> esActual;
         public TextMeshPro etiqueta;
@@ -137,11 +141,11 @@ public class MenuRadial : MonoBehaviour
         if (pellizcoNuevo)
         {
             if (iluminada >= 0) { Activar(opciones[iluminada]); if (!Abierto) return; }
-            else if (enCentro && nivel == Nivel.Plantas) CambiarNivel(Nivel.Principal);
+            else if (enCentro && nivel != Nivel.Principal) CambiarNivel(Nivel.Principal);
         }
-        else if (iluminada >= 0 && opciones[iluminada].abreSubmenu && Time.time - iluminadaDesde >= EsperaSubmenu)
+        else if (iluminada >= 0 && AbreSubmenu(opciones[iluminada]) && Time.time - iluminadaDesde >= EsperaSubmenu)
         {
-            CambiarNivel(Nivel.Plantas);
+            CambiarNivel(opciones[iluminada].submenu);
         }
 
         Animar(Time.deltaTime);
@@ -170,8 +174,9 @@ public class MenuRadial : MonoBehaviour
 
     void Activar(Opcion o)
     {
-        if (o.abreSubmenu) { CambiarNivel(Nivel.Plantas); return; }
+        if (AbreSubmenu(o)) { CambiarNivel(o.submenu); return; }
         Debug.Log("[AR] menu: elegido " + o.nombre);
+        if (o.seQueda) { o.elegir(); return; }
         o.elegir();
         esperarSoltarPalma = true; // no se vuelve a abrir hasta bajar la palma izquierda
         Cerrar(false);
@@ -181,7 +186,8 @@ public class MenuRadial : MonoBehaviour
     {
         Abierto = false;
         libreDesde = Time.time + PausaTrasCerrar;
-        if (elegirIluminada && iluminada >= 0 && iluminada < opciones.Count && !opciones[iluminada].abreSubmenu)
+        if (elegirIluminada && iluminada >= 0 && iluminada < opciones.Count
+            && !AbreSubmenu(opciones[iluminada]) && !opciones[iluminada].seQueda)
         {
             Debug.Log("[AR] menu: elegido " + opciones[iluminada].nombre + " (al cerrar la mano)");
             opciones[iluminada].elegir();
@@ -225,17 +231,36 @@ public class MenuRadial : MonoBehaviour
             opciones.Add(new Opcion
             {
                 nombre = "Plantas", texto = "Plantas  >", categoria = "ELEGIR PLANTA",
-                acento = VerdeClaro, icono = Icono.Brote, abreSubmenu = true,
+                acento = VerdeClaro, icono = Icono.Brote, submenu = Nivel.Plantas,
+                esActual = () => false
+            });
+            opciones.Add(new Opcion
+            {
+                nombre = "Ajustes", texto = "Ajustes  >", categoria = "DIFICULTAD, OCLUSION, SALA",
+                acento = Gris, icono = Icono.Engranaje, submenu = Nivel.Ajustes,
                 esActual = () => false
             });
         }
-        else
+        else if (nivel == Nivel.Plantas)
         {
             AnadirPlanta(Seleccion.Auto, Gris, Icono.Auto, null, "SEGUN LA SUPERFICIE");
-            AnadirPlanta("Bonsai", Verde, Icono.Ninguno, "Bonsai", "PLANTA");
-            AnadirPlanta("Enredadera", Verde, Icono.Ninguno, "Enredadera", "PLANTA");
+            AnadirPlanta("Bonsai", Verde, Icono.Ninguno, "Bonsai", Sedienta("Bonsai"));
+            AnadirPlanta("Enredadera", Verde, Icono.Ninguno, "Enredadera", Sedienta("Enredadera"));
             foreach (var m in PlantaModelo.Modelos)
-                if (PlantaModelo.Hay(m)) AnadirPlanta(m, Verde, Icono.Ninguno, m, "PLANTA");
+                if (PlantaModelo.Hay(m)) AnadirPlanta(m, Verde, Icono.Ninguno, m, Sedienta(m));
+        }
+        else
+        {
+            AnadirAjuste("Dificultad", "LO QUE TARDAN EN SECARSE", Naranja,
+                Ajustes.SiguienteDificultad, () => Ajustes.TextoDificultad);
+            AnadirAjuste("Escala", "TAMANO DE LAS PLANTAS", Verde,
+                Ajustes.SiguienteTamano, () => Ajustes.TextoTamano);
+            AnadirAjuste("Oclusion", "LO REAL TAPA LO VIRTUAL", Azul,
+                Ajustes.SiguienteOclusion, () => Ajustes.TextoOclusion);
+            AnadirAjuste("Manos tapan", "TUS MANOS ESCONDEN LO VIRTUAL", Azul,
+                Ajustes.CambiarManos, () => Ajustes.SiNo(Oclusion.ManosTapan));
+            AnadirAjuste("Ver sala", "MALLA DE LA SALA (MRUK)", VerdeClaro,
+                Ajustes.CambiarSala, () => Ajustes.SiNo(Ajustes.VerSala));
         }
 
         rueda = new GameObject("Rueda").transform;
@@ -258,8 +283,8 @@ public class MenuRadial : MonoBehaviour
         for (int i = 0; i < opciones.Count; i++)
         {
             var o = opciones[i];
-            o.etiqueta = Texto(rueda, 0.1f, 0.05f, Mathf.Min(arco * 0.92f, 0.085f), 0.03f, true);
-            o.etiqueta.text = o.texto;
+            o.etiqueta = Texto(rueda, 0.1f, 0.05f, Mathf.Min(arco * 0.92f, 0.085f), o.valor != null ? 0.045f : 0.03f, true);
+            o.etiqueta.text = Etiqueta(o);
             if (o.vista != null)
             {
                 o.miniatura = PlantaModelo.Vista(o.vista, TamVista);
@@ -280,9 +305,34 @@ public class MenuRadial : MonoBehaviour
         ayuda = Texto(rueda, 0.075f, 0.05f, 0.45f, 0.02f, false);
         ayuda.transform.localPosition = new Vector3(0f, -(RadioExterior + 0.032f), -0.003f);
         ayuda.color = TextoTenue;
-        ayuda.text = nivel == Nivel.Principal
-            ? "Apunta con el indice derecho y pellizca"
-            : "Apunta y pellizca  -  pellizca en el centro para volver";
+        ayuda.text = nivel == Nivel.Principal ? "Apunta con el indice derecho y pellizca"
+                   : nivel == Nivel.Plantas ? "Apunta y pellizca  -  pellizca en el centro para volver"
+                   : "Pellizca para cambiar  -  pellizca en el centro para volver";
+    }
+
+    static bool AbreSubmenu(Opcion o) => o.submenu != Nivel.Principal;
+
+    static string Etiqueta(Opcion o)
+    {
+        return o.valor == null ? o.texto : o.texto + "\n<size=80%>" + o.valor() + "</size>";
+    }
+
+    void AnadirAjuste(string texto, string categoria, Color acento, Action cambiar, Func<string> valor)
+    {
+        opciones.Add(new Opcion
+        {
+            nombre = texto, texto = texto, categoria = categoria,
+            acento = acento, icono = Icono.Ninguno, seQueda = true, valor = valor,
+            elegir = () => { cambiar(); Debug.Log("[AR] menu: " + texto + " = " + valor()); },
+            esActual = () => false
+        });
+    }
+
+    // Texto del centro para una planta: cuanto bebe (Sed.RitmoDe).
+    static string Sedienta(string planta)
+    {
+        float ritmo = Sed.RitmoDe(planta);
+        return ritmo < 0.7f ? "BEBE POCO" : ritmo > 1.15f ? "BEBE MUCHO" : "PLANTA";
     }
 
     void AnadirPlanta(string planta, Color acento, Icono icono, string vista, string categoria)
@@ -378,7 +428,7 @@ public class MenuRadial : MonoBehaviour
             Arco(i * paso, paso, rIn, rOut, fondo, Mathf.Max(actual ? 0.55f : 0.12f, r));
 
             // Franja de color; en "Plantas >" crece mientras se espera para abrir el submenu.
-            float espera = o.abreSubmenu && i == iluminada ? Mathf.Clamp01((Time.time - iluminadaDesde) / EsperaSubmenu) : 0f;
+            float espera = AbreSubmenu(o) && i == iluminada ? Mathf.Clamp01((Time.time - iluminadaDesde) / EsperaSubmenu) : 0f;
             Color acento = o.acento;
             acento.a = Mathf.Lerp(actual ? 0.95f : 0.5f, 1f, r);
             Arco(i * paso, paso, rOut + 0.002f, rOut + 0.002f + AnchoCategoria * (1f + 2f * espera), acento, 0f);
@@ -395,6 +445,7 @@ public class MenuRadial : MonoBehaviour
             }
 
             o.etiqueta.transform.localPosition = Polar(i * paso, RadioEtiqueta + sale, -0.003f);
+            if (o.valor != null) o.etiqueta.text = Etiqueta(o);
             o.etiqueta.color = Color.Lerp(TextoClaro, TextoOscuro, r);
         }
 
@@ -409,6 +460,11 @@ public class MenuRadial : MonoBehaviour
         {
             titulo.text = "< Volver";
             subtitulo.text = "ELEGIDA: " + Bonito(Seleccion.Planta).ToUpper();
+        }
+        else if (nivel == Nivel.Ajustes)
+        {
+            titulo.text = "< Volver";
+            subtitulo.text = "AJUSTES";
         }
         else
         {
@@ -451,6 +507,15 @@ public class MenuRadial : MonoBehaviour
             case Icono.Auto:
                 Anillo(p, 0.4f * s, 0.47f * s, col);
                 Brote(p + new Vector3(0f, -0.02f * s, 0f), s * 0.6f, col);
+                break;
+            case Icono.Engranaje:
+                Anillo(p, 0.15f * s, 0.31f * s, col);
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = k * Mathf.PI / 4f;
+                    var d = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f);
+                    Barra(p + d * (0.27f * s), p + d * (0.43f * s), 0.11f * s, col);
+                }
                 break;
         }
     }

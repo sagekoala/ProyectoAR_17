@@ -9,7 +9,7 @@ using UnityEngine;
 // Log: [AR] planta
 public class Sed : MonoBehaviour
 {
-    public const float SegundosHastaSeca = 45f;   // de agua llena a seca
+    public static float SegundosHastaSeca => Ajustes.SegundosHastaSeca; // de agua llena a seca (segun la dificultad)
     const float EsperaInicial = 6f;               // no empieza a secarse mientras crece
     const float SegundosParaLlenar = 2f;          // regando sin parar
     const float AguaEmpiezaMarron = 0.5f;
@@ -32,6 +32,30 @@ public class Sed : MonoBehaviour
 
     public float Agua { get; private set; } = 1f;
     public bool EstaSeca { get; private set; }
+    // Lo rapido que se seca esta planta respecto a la media (ver RitmoDe).
+    public float Ritmo { get; set; } = 1f;
+
+    // Cada planta bebe distinto: el cactus casi nada, la seta mucho.
+    public static float RitmoDe(string planta)
+    {
+        switch (planta)
+        {
+            case "CactusFlores": return 0.45f;
+            case "ArbustoBayas": return 0.9f;
+            case "Pothos": return 1.1f;
+            case "Flores": return 1.2f;
+            case "Enredadera": return 1.2f;
+            case "Seta": return 1.4f;
+            default: return 1f; // Bonsai, ArbustoFlores
+        }
+    }
+
+    // Le quita sed (p. ej. al podar el bonsai). No revive una planta seca.
+    public void Aliviar(float agua)
+    {
+        if (EstaSeca) return;
+        Agua = Mathf.Min(1f, Agua + agua);
+    }
 
     Renderer[] piezas;
     Color[] originales;
@@ -125,7 +149,7 @@ public class Sed : MonoBehaviour
         if (EstaSeca || Pausada) return;
 
         if (Time.time - nacio > EsperaInicial)
-            Agua = Mathf.Max(0f, Agua - Time.deltaTime / SegundosHastaSeca);
+            Agua = Mathf.Max(0f, Agua - Time.deltaTime * Ritmo / SegundosHastaSeca);
 
         if (Agua <= 0f)
         {

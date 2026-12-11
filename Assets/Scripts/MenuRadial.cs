@@ -4,44 +4,55 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Hands;
 
-// Menu radial (como la rueda de armas de un shooter) para elegir planta o accion con las manos.
-//   1. Mira la palma de la mano IZQUIERDA (gesto Palma): la rueda aparece delante de ti y se queda
-//      quieta mientras este abierta.
-//   2. Lleva la punta del indice DERECHO hacia un sector: se ilumina. En el centro hay una zona
-//      muerta, como el stick de un mando.
-//   3. Elige con un pellizco de la mano derecha, o cerrando/girando la mano izquierda.
-//      Si no hay nada iluminado, se cierra sin cambiar nada.
-// Opciones: Auto (segun superficie), Bonsai, Enredadera, los modelos que esten en
-// Resources/Plantas (ver docs/PLANTAS.md), Regar y Podar. Ver Seleccion.
-// Dibujo: una malla generada (sectores translucidos con borde) con Resources/MenuRadial
-// (shader ProyectoAR/MenuRadial) y textos TextMeshPro. No se abre con la partida terminada.
-// Se crea solo al cargar la escena.
+// Menu radial con las manos, en dos niveles:
+//   Principal (acciones, con iconos): Semillas (lanzar la planta elegida), Regar, Podar y
+//   Plantas > (abre el submenu).
+//   Plantas (con una miniatura 3D de cada planta): Auto, Bonsai, Enredadera y los modelos que
+//   esten en Resources/Plantas (ver docs/PLANTAS.md). Elegir una deja la mano en modo Semillas.
+// Manejo:
+//   - Mira la palma de la mano IZQUIERDA: la rueda aparece delante de ti y se queda quieta.
+//   - Lleva la punta del indice DERECHO hacia un sector: se ilumina (centro = zona muerta).
+//   - Pellizca con la derecha para elegir. En "Plantas >" tambien basta con quedarse encima un
+//     momento. En el submenu, pellizcar en el centro vuelve atras.
+//   - Cerrar o girar la mano izquierda cierra el menu (y elige lo iluminado, si es una accion
+//     o una planta).
+// Dibujo: una malla generada cada frame (sectores translucidos con borde e iconos planos) con
+// Resources/MenuRadial (shader ProyectoAR/MenuRadial), textos TextMeshPro y las miniaturas.
+// No se abre con la partida terminada. Se crea solo al cargar la escena. Ver Seleccion.
 // Log: [AR] menu
 public class MenuRadial : MonoBehaviour
 {
     // Medidas en metros.
-    const float Distancia = 0.45f;        // delante de los ojos
+    const float Distancia = 0.5f;         // delante de los ojos
     const float Bajada = 0.06f;           // un poco por debajo de la mirada
-    const float RadioInterior = 0.065f;
-    const float RadioExterior = 0.155f;
-    const float RadioCentro = 0.055f;
+    const float RadioInterior = 0.07f;
+    const float RadioExterior = 0.17f;
+    const float RadioCentro = 0.06f;
+    const float RadioIcono = 0.135f;
+    const float RadioEtiqueta = 0.09f;
+    const float TamIcono = 0.042f;
+    const float TamVista = 0.04f;
     const float AnchoCategoria = 0.006f;  // franja de color por fuera de cada sector
     const float Hueco = 0.0035f;          // separacion entre sectores
     const float Resalte = 0.012f;         // lo que sale hacia fuera el sector iluminado
-    const float ZonaMuerta = 0.035f;
+    const float ZonaMuerta = 0.04f;
     const float ProfundidadMax = 0.25f;   // distancia del indice al plano de la rueda
     const int PasosArco = 12;
     const int PasosCirculo = 48;
     const float DuracionApertura = 0.15f;
     const float DuracionResalte = 0.08f;
+    const float EsperaSubmenu = 0.6f;     // segundos encima de "Plantas >" para abrirlo
     const float PausaTrasCerrar = 0.6f;   // las manos no lanzan ni riegan justo despues de elegir
 
-    static readonly Color Fondo = new Color(0.05f, 0.06f, 0.07f, 0.78f);
-    static readonly Color FondoActual = new Color(0.12f, 0.28f, 0.16f, 0.88f);
+    static readonly Color Fondo = new Color(0.05f, 0.06f, 0.07f, 0.8f);
+    static readonly Color FondoActual = new Color(0.12f, 0.26f, 0.16f, 0.9f);
     static readonly Color FondoIluminado = new Color(0.93f, 0.95f, 0.92f, 0.96f);
-    static readonly Color FondoCentro = new Color(0.03f, 0.035f, 0.04f, 0.9f);
-    static readonly Color ColorPlanta = new Color(0.42f, 0.86f, 0.48f, 1f);
-    static readonly Color ColorAccion = new Color(0.38f, 0.7f, 1f, 1f);
+    static readonly Color FondoCentro = new Color(0.03f, 0.035f, 0.04f, 0.92f);
+    static readonly Color Verde = new Color(0.42f, 0.86f, 0.48f, 1f);
+    static readonly Color VerdeClaro = new Color(0.7f, 0.95f, 0.45f, 1f);
+    static readonly Color Azul = new Color(0.38f, 0.7f, 1f, 1f);
+    static readonly Color Naranja = new Color(1f, 0.62f, 0.25f, 1f);
+    static readonly Color Gris = new Color(0.7f, 0.74f, 0.72f, 1f);
     static readonly Color TextoClaro = new Color(0.96f, 0.97f, 0.95f, 1f);
     static readonly Color TextoOscuro = new Color(0.06f, 0.07f, 0.08f, 1f);
     static readonly Color TextoTenue = new Color(0.75f, 0.78f, 0.76f, 0.85f);
@@ -51,15 +62,22 @@ public class MenuRadial : MonoBehaviour
     public static bool Ocupado => Abierto || Time.time < libreDesde;
     static float libreDesde;
 
+    enum Nivel { Principal, Plantas }
+    enum Icono { Ninguno, Semilla, Gota, Tijeras, Brote, Auto }
+
     class Opcion
     {
-        public string nombre;       // como lo guarda Seleccion
+        public string nombre;       // para el log
         public string texto;        // como se ve en la rueda
         public string categoria;    // texto pequeno del centro
-        public bool esAccion;
+        public Color acento;
+        public Icono icono;
+        public string vista;        // planta de la que ensenar una miniatura (o null)
+        public bool abreSubmenu;
         public Action elegir;
         public Func<bool> esActual;
         public TextMeshPro etiqueta;
+        public Transform miniatura;
         public float resalte;       // 0..1 animado
     }
 
@@ -70,13 +88,18 @@ public class MenuRadial : MonoBehaviour
     readonly List<Vector2> uv2 = new List<Vector2>();
     readonly List<int> t = new List<int>();
 
+    Nivel nivel;
     Transform rueda;
     Mesh malla;
     TextMeshPro titulo, subtitulo, ayuda;
     Material material;
     int iluminada = -1;
+    float iluminadaDesde;
     float abiertoEn;
     bool esperarSoltarPalma;
+    bool pellizcoAntes;
+    Vector3 posRueda;
+    Quaternion rotRueda;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
@@ -99,17 +122,26 @@ public class MenuRadial : MonoBehaviour
         if (!palma) esperarSoltarPalma = false;
         bool quiere = cam != null && palma && !esperarSoltarPalma && !Partida.Terminada;
 
+        bool pellizco = GestureRecognizer.Derecha == Gesto.Pellizco;
+        bool pellizcoNuevo = pellizco && !pellizcoAntes;
+        pellizcoAntes = pellizco;
+
         if (quiere && !Abierto) Abrir(cam);
-        else if (!quiere && Abierto) Cerrar(true);
+        else if (!quiere && Abierto) { Cerrar(true); return; }
         if (!Abierto) return;
 
-        iluminada = OpcionApuntada();
-        if (iluminada >= 0 && GestureRecognizer.Derecha == Gesto.Pellizco)
+        int antes = iluminada;
+        iluminada = OpcionApuntada(out bool enCentro);
+        if (iluminada != antes) iluminadaDesde = Time.time;
+
+        if (pellizcoNuevo)
         {
-            // Elegido con pellizco: no se vuelve a abrir hasta bajar la palma izquierda.
-            esperarSoltarPalma = true;
-            Cerrar(true);
-            return;
+            if (iluminada >= 0) { Activar(opciones[iluminada]); if (!Abierto) return; }
+            else if (enCentro && nivel == Nivel.Plantas) CambiarNivel(Nivel.Principal);
+        }
+        else if (iluminada >= 0 && opciones[iluminada].abreSubmenu && Time.time - iluminadaDesde >= EsperaSubmenu)
+        {
+            CambiarNivel(Nivel.Plantas);
         }
 
         Animar(Time.deltaTime);
@@ -118,52 +150,97 @@ public class MenuRadial : MonoBehaviour
 
     void Abrir(Camera cam)
     {
-        Construir();
-        Abierto = true;
-        abiertoEn = Time.time;
-        iluminada = -1;
-
-        // Fija en el mundo mientras esta abierta: delante de los ojos, de cara a la camara.
         var ct = cam.transform;
-        Vector3 pos = ct.position + ct.forward * Distancia - ct.up * Bajada;
-        rueda.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - ct.position, ct.up));
-        rueda.gameObject.SetActive(true);
-        Debug.Log("[AR] menu: abierto (" + opciones.Count + " opciones)");
+        posRueda = ct.position + ct.forward * Distancia - ct.up * Bajada;
+        rotRueda = Quaternion.LookRotation(posRueda - ct.position, ct.up);
+        Abierto = true;
+        CambiarNivel(Nivel.Principal);
+        Debug.Log("[AR] menu: abierto");
     }
 
-    void Cerrar(bool elegir)
+    void CambiarNivel(Nivel nuevo)
+    {
+        nivel = nuevo;
+        Construir();
+        abiertoEn = Time.time;
+        iluminada = -1;
+        iluminadaDesde = Time.time;
+        Debug.Log("[AR] menu: nivel " + nivel + " (" + opciones.Count + " opciones)");
+    }
+
+    void Activar(Opcion o)
+    {
+        if (o.abreSubmenu) { CambiarNivel(Nivel.Plantas); return; }
+        Debug.Log("[AR] menu: elegido " + o.nombre);
+        o.elegir();
+        esperarSoltarPalma = true; // no se vuelve a abrir hasta bajar la palma izquierda
+        Cerrar(false);
+    }
+
+    void Cerrar(bool elegirIluminada)
     {
         Abierto = false;
         libreDesde = Time.time + PausaTrasCerrar;
-        if (rueda != null) rueda.gameObject.SetActive(false);
-        if (elegir && iluminada >= 0 && iluminada < opciones.Count)
+        if (elegirIluminada && iluminada >= 0 && iluminada < opciones.Count && !opciones[iluminada].abreSubmenu)
         {
-            Debug.Log("[AR] menu: elegido " + opciones[iluminada].nombre);
+            Debug.Log("[AR] menu: elegido " + opciones[iluminada].nombre + " (al cerrar la mano)");
             opciones[iluminada].elegir();
         }
-        else
-        {
-            Debug.Log("[AR] menu: cerrado sin elegir");
-        }
+        if (rueda != null) Destroy(rueda.gameObject);
+        rueda = null;
         iluminada = -1;
+        Debug.Log("[AR] menu: cerrado");
     }
 
-    // Rehace la rueda cada vez que se abre: asi aparecen los modelos que se hayan anadido.
+    // ---------- opciones ----------
+
     void Construir()
     {
         if (rueda != null) Destroy(rueda.gameObject);
         opciones.Clear();
 
-        AnadirPlanta(Seleccion.Auto, "Auto", "SEGUN SUPERFICIE");
-        AnadirPlanta("Bonsai", "Bonsai", "PLANTA");
-        AnadirPlanta("Enredadera", "Enredadera", "PLANTA");
-        foreach (var m in PlantaModelo.Modelos)
-            if (PlantaModelo.Hay(m)) AnadirPlanta(m, Bonito(m), "PLANTA");
-        AnadirModo("Regar", ModoMano.Regar);
-        AnadirModo("Podar", ModoMano.Podar);
+        if (nivel == Nivel.Principal)
+        {
+            opciones.Add(new Opcion
+            {
+                nombre = "Semillas", texto = "Semillas", categoria = "LANZAR " + Bonito(Seleccion.Planta).ToUpper(),
+                acento = Verde, icono = Icono.Semilla,
+                elegir = () => Seleccion.ElegirModo(ModoMano.Semilla),
+                esActual = () => Seleccion.Modo == ModoMano.Semilla
+            });
+            opciones.Add(new Opcion
+            {
+                nombre = "Regar", texto = "Regar", categoria = "MANO ABIERTA HACIA LA PLANTA",
+                acento = Azul, icono = Icono.Gota,
+                elegir = () => Seleccion.ElegirModo(ModoMano.Regar),
+                esActual = () => Seleccion.Modo == ModoMano.Regar
+            });
+            opciones.Add(new Opcion
+            {
+                nombre = "Podar", texto = "Podar", categoria = "TIJERAS SOBRE EL BONSAI",
+                acento = Naranja, icono = Icono.Tijeras,
+                elegir = () => Seleccion.ElegirModo(ModoMano.Podar),
+                esActual = () => Seleccion.Modo == ModoMano.Podar
+            });
+            opciones.Add(new Opcion
+            {
+                nombre = "Plantas", texto = "Plantas  >", categoria = "ELEGIR PLANTA",
+                acento = VerdeClaro, icono = Icono.Brote, abreSubmenu = true,
+                esActual = () => false
+            });
+        }
+        else
+        {
+            AnadirPlanta(Seleccion.Auto, Gris, Icono.Auto, null, "SEGUN LA SUPERFICIE");
+            AnadirPlanta("Bonsai", Verde, Icono.Ninguno, "Bonsai", "PLANTA");
+            AnadirPlanta("Enredadera", Verde, Icono.Ninguno, "Enredadera", "PLANTA");
+            foreach (var m in PlantaModelo.Modelos)
+                if (PlantaModelo.Hay(m)) AnadirPlanta(m, Verde, Icono.Ninguno, m, "PLANTA");
+        }
 
         rueda = new GameObject("Rueda").transform;
         rueda.SetParent(transform, false);
+        rueda.SetPositionAndRotation(posRueda, rotRueda);
 
         var forma = new GameObject("Forma");
         forma.transform.SetParent(rueda, false);
@@ -176,59 +253,58 @@ public class MenuRadial : MonoBehaviour
         if (material != null) mr.sharedMaterial = material;
         else mr.enabled = false;
 
-        float medio = (RadioInterior + RadioExterior) * 0.5f;
-        float arco = 2f * Mathf.PI * medio / opciones.Count;
-        foreach (var o in opciones)
-            o.etiqueta = Texto(rueda, 0.11f, 0.06f, Mathf.Min(arco * 0.92f, RadioExterior - RadioInterior), 0.035f, true);
-
-        titulo = Texto(rueda, 0.16f, 0.08f, RadioCentro * 1.8f, 0.03f, true);
-        titulo.transform.localPosition = new Vector3(0f, 0.006f, -0.003f);
-        subtitulo = Texto(rueda, 0.07f, 0.05f, RadioCentro * 1.8f, 0.014f, false);
-        subtitulo.transform.localPosition = new Vector3(0f, -0.019f, -0.003f);
-        subtitulo.color = TextoTenue;
-        subtitulo.characterSpacing = 8f;
-        ayuda = Texto(rueda, 0.075f, 0.05f, 0.4f, 0.02f, false);
-        ayuda.transform.localPosition = new Vector3(0f, -(RadioExterior + 0.03f), -0.003f);
-        ayuda.color = TextoTenue;
-        ayuda.text = "Apunta con el indice derecho  -  pellizca o cierra la mano izquierda";
-
-        rueda.gameObject.SetActive(false);
-    }
-
-    static string Bonito(string modelo)
-    {
-        switch (modelo)
+        float arco = 2f * Mathf.PI * RadioEtiqueta / opciones.Count;
+        float paso = 2f * Mathf.PI / opciones.Count;
+        for (int i = 0; i < opciones.Count; i++)
         {
-            case "ArbustoFlores": return "Arbusto\nflorido";
-            case "ArbustoBayas": return "Arbusto\nde bayas";
-            case "CactusFlores": return "Cactus";
-            default: return modelo;
+            var o = opciones[i];
+            o.etiqueta = Texto(rueda, 0.1f, 0.05f, Mathf.Min(arco * 0.92f, 0.085f), 0.03f, true);
+            o.etiqueta.text = o.texto;
+            if (o.vista != null)
+            {
+                o.miniatura = PlantaModelo.Vista(o.vista, TamVista);
+                if (o.miniatura != null)
+                {
+                    o.miniatura.SetParent(rueda, false);
+                    o.miniatura.localPosition = Polar(i * paso, RadioIcono, -0.025f);
+                }
+            }
         }
+
+        titulo = Texto(rueda, 0.15f, 0.07f, RadioCentro * 1.8f, 0.03f, true);
+        titulo.transform.localPosition = new Vector3(0f, 0.008f, -0.003f);
+        subtitulo = Texto(rueda, 0.06f, 0.035f, RadioCentro * 1.7f, 0.018f, false);
+        subtitulo.transform.localPosition = new Vector3(0f, -0.02f, -0.003f);
+        subtitulo.color = TextoTenue;
+        subtitulo.characterSpacing = 6f;
+        ayuda = Texto(rueda, 0.075f, 0.05f, 0.45f, 0.02f, false);
+        ayuda.transform.localPosition = new Vector3(0f, -(RadioExterior + 0.032f), -0.003f);
+        ayuda.color = TextoTenue;
+        ayuda.text = nivel == Nivel.Principal
+            ? "Apunta con el indice derecho y pellizca"
+            : "Apunta y pellizca  -  pellizca en el centro para volver";
     }
 
-    void AnadirPlanta(string planta, string texto, string categoria)
+    void AnadirPlanta(string planta, Color acento, Icono icono, string vista, string categoria)
     {
         opciones.Add(new Opcion
         {
-            nombre = planta,
-            texto = texto,
-            categoria = categoria,
+            nombre = planta, texto = Bonito(planta), categoria = categoria,
+            acento = acento, icono = icono, vista = vista,
             elegir = () => Seleccion.ElegirPlanta(planta),
-            esActual = () => Seleccion.Modo == ModoMano.Semilla && Seleccion.Planta == planta
+            esActual = () => Seleccion.Planta == planta
         });
     }
 
-    void AnadirModo(string texto, ModoMano modo)
+    static string Bonito(string planta)
     {
-        opciones.Add(new Opcion
+        switch (planta)
         {
-            nombre = texto,
-            texto = texto,
-            categoria = "ACCION",
-            esAccion = true,
-            elegir = () => Seleccion.ElegirModo(modo),
-            esActual = () => Seleccion.Modo == modo
-        });
+            case "ArbustoFlores": return "Arbusto florido";
+            case "ArbustoBayas": return "Arbusto de bayas";
+            case "CactusFlores": return "Cactus";
+            default: return planta;
+        }
     }
 
     static TextMeshPro Texto(Transform padre, float tamMax, float tamMin, float ancho, float alto, bool negrita)
@@ -245,23 +321,31 @@ public class MenuRadial : MonoBehaviour
         return tx;
     }
 
-    // Sector al que apunta el indice derecho, o -1 (zona muerta, lejos de la rueda o sin mano).
-    int OpcionApuntada()
+    static Vector3 Polar(float angulo, float radio, float z)
     {
+        return new Vector3(Mathf.Sin(angulo) * radio, Mathf.Cos(angulo) * radio, z);
+    }
+
+    // Sector al que apunta el indice derecho, o -1. 'enCentro' = el indice esta en la zona muerta.
+    int OpcionApuntada(out bool enCentro)
+    {
+        enCentro = false;
         var manos = RealidadMeta.Manos();
         if (manos == null || !manos.rightHand.isTracked) return -1;
         if (!RealidadMeta.Articulacion(manos.rightHand, XRHandJointID.IndexTip, out Vector3 punta)) return -1;
 
-        Vector3 local = rueda.InverseTransformPoint(punta);
+        Vector3 local = rueda.InverseTransformPoint(punta); // ya en medidas de la rueda (incluye su escala)
         if (Mathf.Abs(local.z) > ProfundidadMax) return -1;
         var d = new Vector2(local.x, local.y);
-        if (d.magnitude < ZonaMuerta) return -1;
+        if (d.magnitude < ZonaMuerta) { enCentro = true; return -1; }
 
         float angulo = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg; // 0 = arriba, sentido horario
         if (angulo < 0f) angulo += 360f;
         float sector = 360f / opciones.Count;
         return Mathf.RoundToInt(angulo / sector) % opciones.Count;
     }
+
+    // ---------- animacion y dibujo ----------
 
     void Animar(float dt)
     {
@@ -291,29 +375,44 @@ public class MenuRadial : MonoBehaviour
             float rOut = RadioExterior + sale;
 
             Color fondo = Color.Lerp(actual ? FondoActual : Fondo, FondoIluminado, r);
-            float borde = Mathf.Max(actual ? 0.55f : 0.12f, r);
-            Arco(i * paso, paso, rIn, rOut, fondo, borde);
+            Arco(i * paso, paso, rIn, rOut, fondo, Mathf.Max(actual ? 0.55f : 0.12f, r));
 
-            Color cat = o.esAccion ? ColorAccion : ColorPlanta;
-            cat.a = Mathf.Lerp(actual ? 0.95f : 0.45f, 1f, r);
-            Arco(i * paso, paso, rOut + 0.002f, rOut + 0.002f + AnchoCategoria, cat, 0f);
+            // Franja de color; en "Plantas >" crece mientras se espera para abrir el submenu.
+            float espera = o.abreSubmenu && i == iluminada ? Mathf.Clamp01((Time.time - iluminadaDesde) / EsperaSubmenu) : 0f;
+            Color acento = o.acento;
+            acento.a = Mathf.Lerp(actual ? 0.95f : 0.5f, 1f, r);
+            Arco(i * paso, paso, rOut + 0.002f, rOut + 0.002f + AnchoCategoria * (1f + 2f * espera), acento, 0f);
 
-            float medio = (rIn + rOut) * 0.5f;
-            o.etiqueta.transform.localPosition = new Vector3(Mathf.Sin(i * paso) * medio, Mathf.Cos(i * paso) * medio, -0.003f);
-            o.etiqueta.text = o.texto;
+            Vector3 centroIcono = Polar(i * paso, RadioIcono + sale, -0.001f);
+            Color tinta = Color.Lerp(o.icono == Icono.Ninguno ? TextoClaro : o.acento, TextoOscuro, r);
+            DibujarIcono(o.icono, centroIcono, TamIcono * (1f + 0.15f * r), tinta);
+
+            if (o.miniatura != null)
+            {
+                o.miniatura.localPosition = Polar(i * paso, RadioIcono + sale, -0.025f);
+                o.miniatura.localRotation = Quaternion.Euler(-20f, Time.time * 45f + i * 40f, 0f);
+                o.miniatura.localScale = Vector3.one * (1f + 0.25f * r);
+            }
+
+            o.etiqueta.transform.localPosition = Polar(i * paso, RadioEtiqueta + sale, -0.003f);
             o.etiqueta.color = Color.Lerp(TextoClaro, TextoOscuro, r);
         }
 
-        Circulo(RadioCentro, FondoCentro, 0.18f);
+        Circulo(Vector3.zero, RadioCentro, FondoCentro, 0.18f, true);
 
         if (iluminada >= 0)
         {
-            titulo.text = opciones[iluminada].texto.Replace("\n", " ");
+            titulo.text = opciones[iluminada].texto.Replace("  >", "");
             subtitulo.text = opciones[iluminada].categoria;
+        }
+        else if (nivel == Nivel.Plantas)
+        {
+            titulo.text = "< Volver";
+            subtitulo.text = "ELEGIDA: " + Bonito(Seleccion.Planta).ToUpper();
         }
         else
         {
-            titulo.text = Seleccion.Modo == ModoMano.Semilla ? Bonito(Seleccion.Planta).Replace("\n", " ") : Seleccion.Modo.ToString();
+            titulo.text = Seleccion.Modo == ModoMano.Semilla ? Bonito(Seleccion.Planta) : Seleccion.Modo.ToString();
             subtitulo.text = "EN LA MANO";
         }
 
@@ -324,6 +423,44 @@ public class MenuRadial : MonoBehaviour
         malla.SetUVs(1, uv2);
         malla.SetTriangles(t, 0);
         malla.RecalculateBounds();
+    }
+
+    // Iconos planos hechos con formas simples, centrados en 'p' y de unos 's' metros.
+    void DibujarIcono(Icono icono, Vector3 p, float s, Color col)
+    {
+        switch (icono)
+        {
+            case Icono.Gota:
+                Circulo(p + new Vector3(0f, -0.12f * s, 0f), 0.28f * s, col, 0f, false);
+                Tri(p + new Vector3(0f, 0.44f * s, 0f), p + new Vector3(-0.265f * s, -0.03f * s, 0f), p + new Vector3(0.265f * s, -0.03f * s, 0f), col);
+                break;
+            case Icono.Tijeras:
+                Anillo(p + new Vector3(-0.17f * s, -0.3f * s, 0f), 0.07f * s, 0.13f * s, col);
+                Anillo(p + new Vector3(0.17f * s, -0.3f * s, 0f), 0.07f * s, 0.13f * s, col);
+                Barra(p + new Vector3(-0.1f * s, -0.2f * s, 0f), p + new Vector3(0.24f * s, 0.46f * s, 0f), 0.085f * s, col);
+                Barra(p + new Vector3(0.1f * s, -0.2f * s, 0f), p + new Vector3(-0.24f * s, 0.46f * s, 0f), 0.085f * s, col);
+                break;
+            case Icono.Brote:
+                Brote(p, s, col);
+                break;
+            case Icono.Semilla:
+                Elipse(p + new Vector3(-0.08f * s, -0.1f * s, 0f), 0.17f * s, 0.27f * s, -35f, col);
+                Barra(p + new Vector3(0.12f * s, 0.16f * s, 0f), p + new Vector3(0.38f * s, 0.4f * s, 0f), 0.045f * s, col);
+                Barra(p + new Vector3(0.22f * s, 0.02f * s, 0f), p + new Vector3(0.46f * s, 0.22f * s, 0f), 0.045f * s, col);
+                break;
+            case Icono.Auto:
+                Anillo(p, 0.4f * s, 0.47f * s, col);
+                Brote(p + new Vector3(0f, -0.02f * s, 0f), s * 0.6f, col);
+                break;
+        }
+    }
+
+    void Brote(Vector3 p, float s, Color col)
+    {
+        Barra(p + new Vector3(-0.3f * s, -0.42f * s, 0f), p + new Vector3(0.3f * s, -0.42f * s, 0f), 0.06f * s, col);
+        Barra(p + new Vector3(0f, -0.42f * s, 0f), p + new Vector3(0f, 0.14f * s, 0f), 0.065f * s, col);
+        Elipse(p + new Vector3(-0.17f * s, 0.1f * s, 0f), 0.2f * s, 0.09f * s, 30f, col);
+        Elipse(p + new Vector3(0.17f * s, 0.24f * s, 0f), 0.2f * s, 0.09f * s, -30f, col);
     }
 
     // Sector de corona entre rIn y rOut centrado en 'centro' (radianes, 0 = arriba, sentido horario).
@@ -337,10 +474,8 @@ public class MenuRadial : MonoBehaviour
             var dir = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f);
             // El hueco entre sectores es de anchura constante (no un angulo fijo).
             var lado = new Vector3(dir.y, -dir.x, 0f) * (Hueco * 0.5f) * (k == 0 ? 1f : (k == PasosArco ? -1f : 0f));
-            v.Add(dir * rIn + lado); uv.Add(new Vector2(0f, f));
-            v.Add(dir * rOut + lado); uv.Add(new Vector2(1f, f));
-            c.Add(color); c.Add(color);
-            uv2.Add(new Vector2(borde, 0f)); uv2.Add(new Vector2(borde, 0f));
+            Vert(dir * rIn + lado, new Vector2(0f, f), color, borde);
+            Vert(dir * rOut + lado, new Vector2(1f, f), color, borde);
             if (k > 0)
             {
                 int p = b + (k - 1) * 2;
@@ -350,17 +485,83 @@ public class MenuRadial : MonoBehaviour
         }
     }
 
-    // Circulo central. uv.x va de 0.5 (centro) a 1 (borde) para que solo el contorno tenga borde.
-    void Circulo(float radio, Color color, float borde)
+    // Circulo. Con 'contorno', uv.x va de 0.5 (centro) a 1 (borde): solo el contorno lleva borde y
+    // suavizado. Sin el, uv fijo: relleno liso (iconos).
+    void Circulo(Vector3 centro, float radio, Color color, float borde, bool contorno)
+    {
+        Elipse(centro, radio, radio, 0f, color, borde, contorno);
+    }
+
+    void Elipse(Vector3 centro, float rx, float ry, float grados, Color color)
+    {
+        Elipse(centro, rx, ry, grados, color, 0f, false);
+    }
+
+    void Elipse(Vector3 centro, float rx, float ry, float grados, Color color, float borde, bool contorno)
     {
         int b = v.Count;
-        v.Add(Vector3.zero); uv.Add(new Vector2(0.5f, 0.5f)); c.Add(color); uv2.Add(new Vector2(borde, 0f));
-        for (int k = 0; k <= PasosCirculo; k++)
+        var giro = Quaternion.Euler(0f, 0f, -grados);
+        var liso = new Vector2(0.5f, 0.5f);
+        Vert(centro, liso, color, borde);
+        int pasos = contorno ? PasosCirculo : 20;
+        for (int k = 0; k <= pasos; k++)
         {
-            float a = k * 2f * Mathf.PI / PasosCirculo;
-            v.Add(new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f) * radio);
-            uv.Add(new Vector2(1f, 0.5f)); c.Add(color); uv2.Add(new Vector2(borde, 0f));
+            float a = k * 2f * Mathf.PI / pasos;
+            Vert(centro + giro * new Vector3(Mathf.Sin(a) * rx, Mathf.Cos(a) * ry, 0f), contorno ? new Vector2(1f, 0.5f) : liso, color, borde);
             if (k > 0) { t.Add(b); t.Add(b + k); t.Add(b + k + 1); }
         }
+    }
+
+    void Anillo(Vector3 centro, float rIn, float rOut, Color color)
+    {
+        int b = v.Count;
+        var liso = new Vector2(0.5f, 0.5f);
+        const int pasos = 24;
+        for (int k = 0; k <= pasos; k++)
+        {
+            float a = k * 2f * Mathf.PI / pasos;
+            var dir = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f);
+            Vert(centro + dir * rIn, liso, color, 0f);
+            Vert(centro + dir * rOut, liso, color, 0f);
+            if (k > 0)
+            {
+                int p = b + (k - 1) * 2;
+                t.Add(p); t.Add(p + 1); t.Add(p + 3);
+                t.Add(p); t.Add(p + 3); t.Add(p + 2);
+            }
+        }
+    }
+
+    void Barra(Vector3 a, Vector3 b, float grosor, Color color)
+    {
+        Vector3 d = b - a;
+        if (d.sqrMagnitude < 1e-12f) return;
+        Vector3 lado = new Vector3(-d.y, d.x, 0f).normalized * (grosor * 0.5f);
+        int i = v.Count;
+        var liso = new Vector2(0.5f, 0.5f);
+        Vert(a - lado, liso, color, 0f);
+        Vert(a + lado, liso, color, 0f);
+        Vert(b + lado, liso, color, 0f);
+        Vert(b - lado, liso, color, 0f);
+        t.Add(i); t.Add(i + 1); t.Add(i + 2);
+        t.Add(i); t.Add(i + 2); t.Add(i + 3);
+    }
+
+    void Tri(Vector3 a, Vector3 b, Vector3 d, Color color)
+    {
+        int i = v.Count;
+        var liso = new Vector2(0.5f, 0.5f);
+        Vert(a, liso, color, 0f);
+        Vert(b, liso, color, 0f);
+        Vert(d, liso, color, 0f);
+        t.Add(i); t.Add(i + 1); t.Add(i + 2);
+    }
+
+    void Vert(Vector3 pos, Vector2 coord, Color color, float borde)
+    {
+        v.Add(pos);
+        uv.Add(coord);
+        c.Add(color);
+        uv2.Add(new Vector2(borde, 0f));
     }
 }

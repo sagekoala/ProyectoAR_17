@@ -14,6 +14,7 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
 |---|---|---|
 | Abrir el menú | Mira la palma de la mano **izquierda**: la rueda aparece delante de ti y se queda quieta | `MenuRadial` |
 | Elegir en el menú | Lleva la punta del índice **derecho** hacia una opción (se ilumina) y pellizca con la derecha, o cierra la mano izquierda | `MenuRadial` |
+| Submenú de plantas | En el menú, apunta a **Plantas >** y pellizca (o quédate encima un momento). Pellizcar en el centro vuelve atrás | `MenuRadial` |
 | Lanzar semilla (modo Semilla) | Pellizco con la derecha para coger, suelta el pellizco al lanzar | `SeedThrower` |
 | Regar (modo Regar) | Mano abierta con la palma hacia la planta (el dorso mira a tu cara) | `Regadera` |
 | Podar (modo Podar) | Gesto de tijeras sobre la copa de un bonsái | `BonsaiCortador` |
@@ -22,12 +23,22 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
 
 ## Opciones del menú
 
+**Menú principal (acciones, con iconos):**
+
+- **Semillas** (icono de semilla, verde): la mano derecha lanza la planta elegida.
+- **Regar** (gota, azul) y **Podar** (tijeras, naranja): cambian lo que hace la mano derecha.
+- **Plantas >** (brote): abre el submenú de plantas.
+
+**Submenú de plantas (con una miniatura 3D girando de cada una):**
+
 - **Auto**: la planta depende de la superficie (bonsái en mesa, enredadera en paredes y techo,
   nada en el suelo; se cambia con pulgar arriba).
 - **Bonsai**, **Enredadera**: plantas hechas con formas simples.
-- **Flores**, **ArbustoFlores**, **ArbustoBayas**, **CactusFlores**, **Seta**, **Pothos**: solo
+- **Flores**, **Arbusto florido**, **Arbusto de bayas**, **Cactus**, **Seta**, **Pothos**: solo
   aparecen si están sus modelos en `Assets/Resources/Plantas/` (ver `docs/PLANTAS.md`).
-- **Regar**, **Podar**: cambian lo que hace la mano derecha.
+
+Elegir una planta deja la mano en modo Semillas. El centro de la rueda muestra lo que se está
+apuntando o, si no, lo que tiene la mano.
 
 ## Qué se quitó en esta rama
 

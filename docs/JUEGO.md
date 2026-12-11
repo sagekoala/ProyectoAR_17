@@ -40,6 +40,21 @@ marrones; si no las riegas se secan. Con **3 plantas secas** se acaba la partida
 Elegir una planta deja la mano en modo Semillas. El centro de la rueda muestra lo que se está
 apuntando o, si no, lo que tiene la mano.
 
+## Oclusión
+
+Las plantas, semillas y gotas se esconden detrás de los objetos reales usando la profundidad del
+entorno de Meta (Depth API):
+
+- `Oclusion.cs` crea el `EnvironmentDepthManager` del SDK cuando el XR ya está en marcha.
+- `Assets/Shaders/Oclusion.shader` (*ProyectoAR/Oclusion*): luz de URP más las macros de oclusión
+  del SDK. Lo usa `SeedMat` (semillas, gotas, bonsái, enredadera); los modelos descargados se
+  pasan a él al plantarlos (`Oclusion.Convertir`, copia color y textura).
+- Requisitos que pide el Project Setup Tool de Meta: features de OpenXR **Meta Quest: Occlusion**
+  y **Meta Quest: Session** (activadas para Android y PC), Vulkan, *Single Pass Instanced* y
+  permiso de escena.
+- Por Link hace falta además activar *Spatial Data over Meta Quest Link* en la app de Link del PC.
+  Sin profundidad, todo se pinta normal (sin oclusión).
+
 ## Qué se quitó en esta rama
 
 Para centrarse en el juego, `feat/juego` no lleva nada de la malla de la sala:
@@ -56,4 +71,5 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 
 ## Log (adb logcat)
 
-`[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`.
+`[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
+`[AR] oclusion`.

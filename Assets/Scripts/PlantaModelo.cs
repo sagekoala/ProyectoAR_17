@@ -68,6 +68,8 @@ public class PlantaModelo : MonoBehaviour
         var modelo = Instantiate(prefab, ajuste, false);
         modelo.transform.localPosition = Vector3.zero;
         foreach (var c in modelo.GetComponentsInChildren<Collider>()) Destroy(c);
+        // Materiales que se esconden detras de los objetos reales (antes de Sed, que lee sus colores).
+        Oclusion.Convertir(modelo);
 
         if (LimitesLocales(raiz.transform, modelo, out Bounds b))
         {

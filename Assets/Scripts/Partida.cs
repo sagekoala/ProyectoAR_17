@@ -6,6 +6,7 @@ using UnityEngine;
 //  - Si se secan MaxSecas plantas, se acaba: las plantas dejan de gastar agua y no se pueden coger
 //    semillas. Se muestra cuanto has aguantado y el maximo de plantas vivas a la vez.
 //  - Para volver a jugar: mira tu palma (gesto Palma) durante SegundosReiniciar.
+//  - Durante el Tutorial no cuenta el tiempo y no se ve el marcador (el Tutorial pausa la sed).
 // Marcador arriba en el centro de la vista. Se crea sola al cargar la escena.
 // Log: [AR] partida
 public class Partida : MonoBehaviour
@@ -14,6 +15,8 @@ public class Partida : MonoBehaviour
     const float SegundosReiniciar = 1.5f;
 
     public static bool Terminada { get; private set; }
+
+    static Partida instancia;
 
     TextMeshPro marcador;
     int secas;
@@ -28,7 +31,13 @@ public class Partida : MonoBehaviour
     {
         var go = new GameObject("Partida");
         DontDestroyOnLoad(go);
-        go.AddComponent<Partida>();
+        instancia = go.AddComponent<Partida>();
+    }
+
+    // Empieza de cero: quita las plantas y pone el marcador a 0 (el Tutorial, al repetirlo).
+    public static void NuevaPartida()
+    {
+        if (instancia != null) instancia.Reiniciar();
     }
 
     void OnEnable() { Sed.SeHaSecado += AlSecarse; }
@@ -64,7 +73,7 @@ public class Partida : MonoBehaviour
 
     void Update()
     {
-        if (!empezada && Sed.Total > 0)
+        if (!empezada && Sed.Total > 0 && !Tutorial.Activo)
         {
             empezada = true;
             inicio = Time.time;
@@ -105,7 +114,8 @@ public class Partida : MonoBehaviour
         }
 
         // Con el menu abierto el marcador se aparta para no taparlo.
-        marcador.gameObject.SetActive(!MenuRadial.Abierto);
+        // Durante el Tutorial su panel ocupa ese sitio.
+        marcador.gameObject.SetActive(!MenuRadial.Abierto && !Tutorial.Activo);
 
         if (Terminada)
         {

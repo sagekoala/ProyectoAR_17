@@ -39,6 +39,13 @@ public class Manipulador : MonoBehaviour
     const float AnchoRayo = 0.004f;
     const float AnchoAnillo = 0.008f;
     const int PasosAnillo = 40;
+    // Lo minimo para que soltar una planta cuente como moverla (Tutorial): 5 cm, 10 grados o 0,05 de escala.
+    const float MovidaMinima = 0.05f;
+    const float GiroMinimo = 10f;
+    const float EscalaMinimaCambio = 0.05f;
+
+    // Para el Tutorial: se ha soltado una planta tras moverla, girarla o escalarla de verdad.
+    public static event System.Action PlantaMovida;
 
     static readonly Color ColorRayo = new Color(1f, 1f, 1f, 0.35f);
     static readonly Color ColorApuntada = new Color(0.42f, 0.86f, 0.48f, 0.9f);
@@ -81,6 +88,8 @@ public class Manipulador : MonoBehaviour
     float giro;
     string superficie = "?";
     float escala0, distManos0;
+    Vector3 posAlCoger;
+    float escalaAlCoger;
 
     Mesh malla;
     MeshRenderer dibujo;
@@ -268,6 +277,8 @@ public class Manipulador : MonoBehaviour
         apoyo0 = planta.Apoyo;
         apoyoObjetivo = apoyo0;
         posObjetivo = tr.position;
+        posAlCoger = tr.position;
+        escalaAlCoger = planta.Escala;
         rotMano0 = der.giro;
         giroBase = 0f;
         giro = 0f;
@@ -339,6 +350,9 @@ public class Manipulador : MonoBehaviour
             tr.SetPositionAndRotation(posObjetivo, RotacionObjetivo());
             Debug.Log("[AR] mover: soltada " + cogida.Nombre + " en " + superficie + ", giro " + giro.ToString("0") +
                       ", escala x" + cogida.Escala.ToString("0.00") + " (" + motivo + ")");
+            bool cambio = Vector3.Distance(posObjetivo, posAlCoger) > MovidaMinima || Mathf.Abs(giro) > GiroMinimo
+                          || Mathf.Abs(cogida.Escala - escalaAlCoger) > EscalaMinimaCambio;
+            if (cambio) PlantaMovida?.Invoke();
         }
         cogida = null;
         estado = Estado.Libre;

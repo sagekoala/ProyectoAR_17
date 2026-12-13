@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "ProyectoAR.Geometria",
+        "ProyectoAR.Logica",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

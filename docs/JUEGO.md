@@ -12,6 +12,31 @@ Cada planta bebe distinto (`Sed.RitmoDe`): el cactus casi nada (x0,45), la seta 
 flores y enredadera algo más (x1,2). Podar cualquier planta le quita algo de sed (+15 % de agua por corte). La
 dificultad de Ajustes cambia lo que tarda en secarse una planta normal: 70 s, 45 s o 30 s.
 
+## Tutorial
+
+La primera vez que se juega sale un **tutorial guiado** (`Tutorial`): un panel delante de ti
+explica un gesto cada vez y pasa solo al siguiente cuando el juego ve que lo has hecho, con un
+*Bien hecho* en verde y una fila de puntos con el progreso.
+
+| Paso | Se da por hecho cuando |
+|---|---|
+| 1. Abre el menú | Se abre la rueda en la mano izquierda |
+| 2. Planta una semilla | Brota una planta |
+| 3. Riega | El chorro moja alguna planta (modo Regar) |
+| 4. Poda | Las tijeras cortan alguna planta (modo Podar) |
+| 5. Mueve una planta | Sueltas una planta que has movido más de 5 cm, girado más de 10° o escalado (modo Mover) |
+| 6. A jugar | Resumen de las reglas; se cierra solo a los 8 s |
+
+- Mientras dura, **las plantas no se secan** y la partida no empieza a contar; el marcador no se
+  ve. La partida empieza al acabar el tutorial, con las plantas que hayas puesto.
+- El pie del panel dice el paso, lo que tiene la mano y cómo saltarlo.
+- El panel **sigue a la cabeza con pereza**: se queda quieto mientras lo tengas más o menos
+  delante y solo se recoloca (deslizándose) si giras la cabeza más de 25° o te acercas o alejas
+  más de 50 cm. Mirar abajo, a las manos, no lo mueve.
+- Al acabarlo o saltarlo se guarda en `PlayerPrefs` y no vuelve a salir. **Ajustes > Tutorial**
+  lo salta (si está en marcha) o lo repite con una partida nueva (si no). Al repetirlo desde el
+  menú, el paso 1 cuenta como hecho porque el menú ya está abierto.
+
 ## Controles
 
 | Qué | Cómo | Script |
@@ -61,6 +86,7 @@ apuntando (en las plantas, si beben poco o mucho) o, si no, lo que tiene la mano
 | Oclusión | Dura (por defecto) / No / Suave | Cómo se esconde lo virtual detrás de lo real. La suave tiene bordes más bonitos pero hace una pasada extra cada frame y va más lenta, sobre todo por Link. "(sala)" = no llega profundidad y tapa la malla de la sala; "(sin prof.)" = no hay ni profundidad ni sala, no se esconde nada |
 | Manos tapan | Sí / No | Si las manos reales esconden lo virtual. Por defecto No, para ver la semilla entre los dedos |
 | Ver sala | Sí / No | Enseña la malla de la sala de MRUK (`EffectMesh - Global Mesh`), si las gafas dan la sala (`Sala`) |
+| Tutorial | Saltar / Repetir | Salta el tutorial en marcha o lo vuelve a empezar con una partida nueva (`Tutorial`) |
 
 ## Mover plantas: selección y manipulación
 
@@ -119,7 +145,7 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 ## Log (adb logcat)
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
-`[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`, `[AR] mover`.
+`[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`, `[AR] mover`, `[AR] tutorial`.
 
 Para saber por qué algo no responde:
 
@@ -136,6 +162,7 @@ que el Play vaya cada vez más lento. Para verlos, `Registro.Detallado = true` e
 
 ## Tests
 
-Los cálculos del modo Mover (`Assets/Scripts/Geometria`, ensamblado `ProyectoAR.Geometria`)
-tienen tests de EditMode en `Assets/Tests/EditMode`: *Window > General > Test Runner >
-EditMode > Run All*.
+Los cálculos del modo Mover y del panel del tutorial (`Assets/Scripts/Geometria`, ensamblado
+`ProyectoAR.Geometria`) y el avance del tutorial (`Assets/Scripts/Logica`, ensamblado
+`ProyectoAR.Logica`) tienen tests de EditMode en `Assets/Tests/EditMode`: *Window > General >
+Test Runner > EditMode > Run All*.

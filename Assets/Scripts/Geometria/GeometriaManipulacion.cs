@@ -11,13 +11,19 @@ public static class GeometriaManipulacion
     // 'adelante' y 'arriba' son los ejes de la cabeza; solo se usa su giro horizontal.
     public static Vector3 Hombro(Vector3 cabeza, Vector3 adelante, Vector3 arriba, bool derecha, float bajada, float lado)
     {
-        Vector3 plano = new Vector3(adelante.x, 0f, adelante.z);
-        // Mirando justo hacia abajo (o arriba), 'arriba' de la cabeza es lo que apunta al frente.
-        if (plano.sqrMagnitude < 1e-6f) plano = new Vector3(arriba.x, 0f, arriba.z);
-        if (plano.sqrMagnitude < 1e-6f) plano = Vector3.forward;
-        plano.Normalize();
+        Vector3 plano = AdelanteHorizontal(adelante, arriba);
         Vector3 derechaPlano = Vector3.Cross(Vector3.up, plano); // en Unity: up x forward = right
         return cabeza + Vector3.down * bajada + derechaPlano * (derecha ? lado : -lado);
+    }
+
+    // Hacia donde mira la cabeza en horizontal (normalizado). Mirando justo hacia abajo (o arriba),
+    // lo que apunta al frente es el 'arriba' de la cabeza.
+    public static Vector3 AdelanteHorizontal(Vector3 adelante, Vector3 arriba)
+    {
+        Vector3 plano = new Vector3(adelante.x, 0f, adelante.z);
+        if (plano.sqrMagnitude < 1e-6f) plano = new Vector3(arriba.x, 0f, arriba.z);
+        if (plano.sqrMagnitude < 1e-6f) plano = Vector3.forward;
+        return plano.normalized;
     }
 
     // Indice de la caja que toca el rayo, la mas cercana a su origen, o -1 si no toca ninguna a

@@ -9,8 +9,9 @@ using UnityEngine.XR.Hands;
 //   Plantas > y Ajustes > (abren los submenus).
 //   Plantas (con una miniatura 3D de cada planta): Auto, Bonsai, Enredadera y los modelos que
 //   esten en Resources/Plantas (ver docs/PLANTAS.md). Elegir una deja la mano en modo Semillas.
-//   Ajustes: dificultad, escala de las plantas, oclusion, manos que tapan y ver la sala. Cada
-//   pellizco pasa al valor siguiente y el menu sigue abierto (ver Ajustes).
+//   Ajustes: dificultad, escala de las plantas, oclusion, manos que tapan, ver la sala y el
+//   tutorial (saltarlo o repetirlo). Cada pellizco pasa al valor siguiente y el menu sigue
+//   abierto (ver Ajustes y Tutorial).
 // Manejo (pensado para que no haya aperturas ni elecciones sin querer):
 //   - Mira la palma de la mano IZQUIERDA abierta (3 de 4 dedos estirados bastan): la rueda aparece
 //     encima de ella, mirandote, y la sigue (suavizada, mas aun mientras apuntas). Girar la mano
@@ -566,6 +567,8 @@ public class MenuRadial : MonoBehaviour
                 Ajustes.CambiarManos, () => Ajustes.SiNo(Oclusion.ManosTapan));
             AnadirAjuste("Ver sala", "MALLA DE LA SALA (MRUK)", VerdeClaro,
                 Ajustes.CambiarSala, () => Ajustes.SiNo(Ajustes.VerSala));
+            AnadirAjuste("Tutorial", "GUIA PASO A PASO", Verde,
+                Tutorial.CambiarDesdeMenu, () => Tutorial.Activo ? "Saltar" : "Repetir");
         }
 
         // Con muchas opciones (submenu de plantas) los sectores son estrechos: rueda mas grande.

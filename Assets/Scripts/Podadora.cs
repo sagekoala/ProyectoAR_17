@@ -25,6 +25,9 @@ public class Podadora : MonoBehaviour
         public float nace;
     }
 
+    // Para el Tutorial: se ha podado alguna planta.
+    public static event System.Action PlantaPodada;
+
     static Podadora instancia;
     static Material mat;
     readonly List<Hoja> hojas = new List<Hoja>();
@@ -87,6 +90,7 @@ public class Podadora : MonoBehaviour
         if (sed != null) sed.Aliviar(AguaAlPodar);
         if (instancia != null) instancia.Soltar(punto, color, planta.transform.lossyScale.x);
         Debug.Log("[AR] poda: " + planta.name);
+        PlantaPodada?.Invoke();
     }
 
     void Soltar(Vector3 punto, Color color, float escala)

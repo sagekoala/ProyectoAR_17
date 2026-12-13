@@ -28,6 +28,9 @@ public class Sed : MonoBehaviour
     // Con la partida terminada las plantas dejan de gastar agua.
     public static bool Pausada { get; set; }
     public static event Action SeHaSecado;
+    // Para el Tutorial: ha brotado una planta / se ha regado alguna en este frame.
+    public static event Action PlantaNacida;
+    public static event Action PlantaRegada;
     public static int Total => todas.Count;
 
     public float Agua { get; private set; } = 1f;
@@ -108,6 +111,7 @@ public class Sed : MonoBehaviour
             s.Agua = Mathf.Min(1f, s.Agua + dt / SegundosParaLlenar);
             regadas++;
         }
+        if (regadas > 0) PlantaRegada?.Invoke();
         return regadas;
     }
 
@@ -116,6 +120,7 @@ public class Sed : MonoBehaviour
         nacio = Time.time;
         bloque = new MaterialPropertyBlock();
         todas.Add(this);
+        PlantaNacida?.Invoke();
     }
 
     void Start()

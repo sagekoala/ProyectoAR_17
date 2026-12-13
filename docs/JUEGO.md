@@ -24,6 +24,10 @@ dificultad de Ajustes cambia lo que tarda en secarse una planta normal: 70 s, 45
 | Lanzar semilla (modo Semilla) | Pellizco con la derecha para coger, suelta el pellizco al lanzar | `SeedThrower` |
 | Regar (modo Regar) | Mano abierta con la palma hacia la planta (el dorso mira a tu cara) | `Regadera` |
 | Podar (modo Podar) | Con el menú cerrado, gesto de tijeras (índice y corazón estirados, anular y meñique doblados) a menos de 12 cm de una planta: el bonsái pierde la copa tocada, la enredadera se corta por ese tramo y los modelos se recortan un poco. Todo vuelve a crecer y caen unas hojas | `Podadora` |
+| Seleccionar una planta (modo Mover) | Apunta con la mano derecha: sale un rayo del hombro que pasa por los nudillos. La planta que toca se marca con un anillo verde y su nombre | `Manipulador` |
+| Mover una planta (modo Mover) | Pellizca con la derecha sobre la planta (anillo ámbar) y apunta a otra superficie real: la planta se desliza hasta ahí y se orienta según ella (de pie en suelo o mesa, hacia fuera en la pared, colgando del techo). Suelta el pellizco para dejarla | `Manipulador` |
+| Girar una planta (modo Mover) | Con la planta cogida, gira la muñeca derecha como una llave: la planta gira alrededor de su eje (x1,5) | `Manipulador` |
+| Escalar una planta (modo Mover) | Con la planta cogida, pellizca también con la izquierda y separa o junta las manos (x0,4 a x2,5, se ve el valor). Mientras escalas no se mueve ni gira | `Manipulador` |
 | Cambiar la planta de una superficie (modo Auto) | Mira la superficie y haz pulgar arriba | `ControlSuperficies` |
 | Nueva partida (tras el FIN) | Mira tu palma 1,5 s | `Partida` |
 
@@ -32,7 +36,8 @@ dificultad de Ajustes cambia lo que tarda en secarse una planta normal: 70 s, 45
 **Menú principal (acciones, con iconos):**
 
 - **Semillas** (icono de semilla, verde): la mano derecha lanza la planta elegida.
-- **Regar** (gota, azul) y **Podar** (tijeras, naranja): cambian lo que hace la mano derecha.
+- **Regar** (gota, azul), **Podar** (tijeras, naranja) y **Mover** (cruz de flechas, lila):
+  cambian lo que hace la mano derecha.
 - **Plantas >** (brote): abre el submenú de plantas.
 - **Ajustes >** (engranaje): abre el submenú de ajustes.
 
@@ -56,6 +61,24 @@ apuntando (en las plantas, si beben poco o mucho) o, si no, lo que tiene la mano
 | Oclusión | Dura (por defecto) / No / Suave | Cómo se esconde lo virtual detrás de lo real. La suave tiene bordes más bonitos pero hace una pasada extra cada frame y va más lenta, sobre todo por Link. "(sala)" = no llega profundidad y tapa la malla de la sala; "(sin prof.)" = no hay ni profundidad ni sala, no se esconde nada |
 | Manos tapan | Sí / No | Si las manos reales esconden lo virtual. Por defecto No, para ver la semilla entre los dedos |
 | Ver sala | Sí / No | Enseña la malla de la sala de MRUK (`EffectMesh - Global Mesh`), si las gafas dan la sala (`Sala`) |
+
+## Mover plantas: selección y manipulación
+
+Modo **Mover** del menú (`Manipulador`, cálculos en `Geometria/GeometriaManipulacion`). Sirve
+para "trasplantar": llevar una planta a otro sitio de la sala, girarla y cambiar su tamaño.
+
+| Tarea | Técnica | Por qué |
+|---|---|---|
+| Selección | **Rayo** (*ray-casting*) del hombro estimado a los nudillos del índice derecho, con la caja de cada planta agrandada unos cm (más cuanto más lejos) | Llega a plantas lejanas (techo, otra pared) sin andar. Al salir del hombro y pasar por los nudillos (no por la punta de los dedos), el rayo apenas se mueve al pellizcar. Si sale de la planta, la selección se mantiene 0,25 s |
+| Traslación | **Restringida a superficies reales**: la planta va al punto donde el rayo toca la sala (rayos de profundidad) | Una planta siempre está apoyada en algo. Es el mismo criterio que las semillas para decidir de pie, en la pared o colgando |
+| Rotación | **Giro de muñeca** alrededor del antebrazo, aplicado al eje de crecimiento de la planta (x1,5) | Una sola mano y sin soltar la planta. Solo cuenta el giro sobre el antebrazo (descomposición *swing-twist*), así que mover el brazo no gira la planta |
+| Escalado | **Pellizco con las dos manos**: la escala sigue a la distancia entre ellas (x0,4 a x2,5) | Es el gesto de "estirar" de las pantallas táctiles. Mientras se escala, la planta no se mueve ni gira |
+
+Feedback: rayo blanco (no apunta a nada), verde (planta seleccionable) o ámbar (planta cogida);
+anillo en la base de la planta con el mismo color; texto con el nombre y qué hacer; al escalar,
+línea lila entre las manos y el factor (`x1,30`).
+
+La escala de cada planta se guarda en `Manipulable` y se multiplica por la del ajuste *Escala*.
 
 ## Oclusión
 
@@ -96,7 +119,7 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 ## Log (adb logcat)
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
-`[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`.
+`[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`, `[AR] mover`.
 
 Para saber por qué algo no responde:
 
@@ -110,3 +133,9 @@ Los logs muy frecuentes (cada cambio de gesto, el vuelo de las semillas, la mano
 riego cada segundo) están apagados por defecto: en el editor, miles de líneas en la consola hacen
 que el Play vaya cada vez más lento. Para verlos, `Registro.Detallado = true` en
 `Assets/Scripts/Registro.cs`.
+
+## Tests
+
+Los cálculos del modo Mover (`Assets/Scripts/Geometria`, ensamblado `ProyectoAR.Geometria`)
+tienen tests de EditMode en `Assets/Tests/EditMode`: *Window > General > Test Runner >
+EditMode > Run All*.

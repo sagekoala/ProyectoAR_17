@@ -37,6 +37,7 @@ public class Enredadera : MonoBehaviour
         var e = go.AddComponent<Enredadera>();
         e.Construir(normal.sqrMagnitude > 1e-8f ? normal.normalized : Vector3.up);
         go.AddComponent<Sed>().Ritmo = Sed.RitmoDe("Enredadera");
+        Manipulable.Anadir(go, normal);
         todas.Add(e);
         return e;
     }

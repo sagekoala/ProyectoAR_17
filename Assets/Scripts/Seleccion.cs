@@ -4,7 +4,8 @@ using UnityEngine;
 //   Semilla = pellizco para coger y lanzar semillas (SeedThrower); brota 'Planta'.
 //   Regar   = mano abierta con la palma hacia las plantas (Regadera).
 //   Podar   = gesto de tijeras sobre cualquier planta (Podadora).
-public enum ModoMano { Semilla, Regar, Podar }
+//   Mover   = apuntar a una planta y pellizcar para moverla, girarla y escalarla (Manipulador).
+public enum ModoMano { Semilla, Regar, Podar, Mover }
 
 public static class Seleccion
 {

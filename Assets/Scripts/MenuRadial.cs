@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.XR.Hands;
 
 // Menu radial con las manos, en tres niveles:
-//   Principal (acciones, con iconos): Semillas (lanzar la planta elegida), Regar, Podar,
+//   Principal (acciones, con iconos): Semillas (lanzar la planta elegida), Regar, Podar, Mover,
 //   Plantas > y Ajustes > (abren los submenus).
 //   Plantas (con una miniatura 3D de cada planta): Auto, Bonsai, Enredadera y los modelos que
 //   esten en Resources/Plantas (ver docs/PLANTAS.md). Elegir una deja la mano en modo Semillas.
@@ -90,6 +90,7 @@ public class MenuRadial : MonoBehaviour
     static readonly Color Azul = new Color(0.38f, 0.7f, 1f, 1f);
     static readonly Color Naranja = new Color(1f, 0.62f, 0.25f, 1f);
     static readonly Color Gris = new Color(0.7f, 0.74f, 0.72f, 1f);
+    static readonly Color Lila = new Color(0.78f, 0.6f, 1f, 1f);
     static readonly Color TextoClaro = new Color(0.96f, 0.97f, 0.95f, 1f);
     static readonly Color TextoOscuro = new Color(0.06f, 0.07f, 0.08f, 1f);
     static readonly Color TextoTenue = new Color(0.75f, 0.78f, 0.76f, 0.85f);
@@ -102,7 +103,7 @@ public class MenuRadial : MonoBehaviour
     static bool esperarSoltarPellizco;
 
     enum Nivel { Principal, Plantas, Ajustes }
-    enum Icono { Ninguno, Semilla, Gota, Tijeras, Brote, Auto, Engranaje }
+    enum Icono { Ninguno, Semilla, Gota, Tijeras, Mover, Brote, Auto, Engranaje }
 
     class Opcion
     {
@@ -527,6 +528,13 @@ public class MenuRadial : MonoBehaviour
             });
             opciones.Add(new Opcion
             {
+                nombre = "Mover", texto = "Mover", categoria = "APUNTA, PELLIZCA Y ARRASTRA",
+                acento = Lila, icono = Icono.Mover,
+                elegir = () => Seleccion.ElegirModo(ModoMano.Mover),
+                esActual = () => Seleccion.Modo == ModoMano.Mover
+            });
+            opciones.Add(new Opcion
+            {
                 nombre = "Plantas", texto = "Plantas  >", categoria = "ELEGIR PLANTA",
                 acento = VerdeClaro, icono = Icono.Brote, submenu = Nivel.Plantas,
                 esActual = () => false
@@ -825,6 +833,15 @@ public class MenuRadial : MonoBehaviour
                 Anillo(p + new Vector3(0.17f * s, -0.3f * s, 0f), 0.07f * s, 0.13f * s, col);
                 Barra(p + new Vector3(-0.1f * s, -0.2f * s, 0f), p + new Vector3(0.24f * s, 0.46f * s, 0f), 0.085f * s, col);
                 Barra(p + new Vector3(0.1f * s, -0.2f * s, 0f), p + new Vector3(-0.24f * s, 0.46f * s, 0f), 0.085f * s, col);
+                break;
+            case Icono.Mover:
+                // Cruz con cuatro flechas.
+                Barra(p + new Vector3(-0.3f * s, 0f, 0f), p + new Vector3(0.3f * s, 0f, 0f), 0.075f * s, col);
+                Barra(p + new Vector3(0f, -0.3f * s, 0f), p + new Vector3(0f, 0.3f * s, 0f), 0.075f * s, col);
+                Tri(p + new Vector3(0f, 0.46f * s, 0f), p + new Vector3(-0.14f * s, 0.28f * s, 0f), p + new Vector3(0.14f * s, 0.28f * s, 0f), col);
+                Tri(p + new Vector3(0f, -0.46f * s, 0f), p + new Vector3(0.14f * s, -0.28f * s, 0f), p + new Vector3(-0.14f * s, -0.28f * s, 0f), col);
+                Tri(p + new Vector3(0.46f * s, 0f, 0f), p + new Vector3(0.28f * s, 0.14f * s, 0f), p + new Vector3(0.28f * s, -0.14f * s, 0f), col);
+                Tri(p + new Vector3(-0.46f * s, 0f, 0f), p + new Vector3(-0.28f * s, -0.14f * s, 0f), p + new Vector3(-0.28f * s, 0.14f * s, 0f), col);
                 break;
             case Icono.Brote:
                 Brote(p, s, col);

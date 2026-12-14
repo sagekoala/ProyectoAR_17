@@ -106,6 +106,24 @@ línea lila entre las manos y el factor (`x1,30`).
 
 La escala de cada planta se guarda en `Manipulable` y se multiplica por la del ajuste *Escala*.
 
+## Letras
+
+Todos los textos usan fuentes redondeadas, con aire de juego de jardín (`Letras.cs`):
+
+| Uso | Fuente |
+|---|---|
+| Títulos del menú y del tutorial, marcador, avisos de superficie | Lilita One |
+| Etiquetas de las opciones del menú y de la planta que apuntas | Sniglet ExtraBold |
+| Explicaciones y ayudas | Sniglet |
+
+- Los `.ttf` están en `Assets/Resources/Fuentes`, con su licencia SIL Open Font License
+  (`OFL-*.txt`). Vienen de github.com/google/fonts.
+- Los font assets de TextMeshPro se crean al arrancar, en modo dinámico: no hay que generar
+  atlas en el editor.
+- Todas llevan un contorno verde muy oscuro para leerse sobre el passthrough.
+- Si una fuente no carga, ese texto usa la de TextMeshPro por defecto y sale un aviso
+  `[AR] letras` en el log.
+
 ## Oclusión
 
 Las plantas, semillas y gotas se esconden detrás de los objetos reales usando la profundidad del
@@ -145,7 +163,8 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 ## Log (adb logcat)
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
-`[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`, `[AR] mover`, `[AR] tutorial`.
+`[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`, `[AR] mover`, `[AR] tutorial`,
+`[AR] letras`.
 
 Para saber por qué algo no responde:
 

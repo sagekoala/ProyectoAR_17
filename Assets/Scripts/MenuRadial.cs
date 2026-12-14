@@ -598,7 +598,7 @@ public class MenuRadial : MonoBehaviour
         for (int i = 0; i < opciones.Count; i++)
         {
             var o = opciones[i];
-            o.etiqueta = Texto(rueda, 0.1f, 0.05f, Mathf.Min(arco * 0.92f, 0.085f), o.valor != null ? 0.045f : 0.03f, true);
+            o.etiqueta = Texto(rueda, 0.1f, 0.05f, Mathf.Min(arco * 0.92f, 0.085f), o.valor != null ? 0.045f : 0.03f, Letra.Negrita);
             o.etiqueta.text = Etiqueta(o);
             if (o.vista != null)
             {
@@ -611,13 +611,13 @@ public class MenuRadial : MonoBehaviour
             }
         }
 
-        titulo = Texto(rueda, 0.15f, 0.07f, RadioCentro * 1.8f, 0.03f, true);
+        titulo = Texto(rueda, 0.15f, 0.07f, RadioCentro * 1.8f, 0.03f, Letra.Titulo);
         titulo.transform.localPosition = new Vector3(0f, 0.008f, -0.003f);
-        subtitulo = Texto(rueda, 0.06f, 0.035f, RadioCentro * 1.7f, 0.018f, false);
+        subtitulo = Texto(rueda, 0.06f, 0.035f, RadioCentro * 1.7f, 0.018f, Letra.Texto);
         subtitulo.transform.localPosition = new Vector3(0f, -0.02f, -0.003f);
         subtitulo.color = TextoTenue;
         subtitulo.characterSpacing = 6f;
-        ayuda = Texto(rueda, 0.075f, 0.05f, 0.45f, 0.02f, false);
+        ayuda = Texto(rueda, 0.075f, 0.05f, 0.45f, 0.02f, Letra.Texto);
         ayuda.transform.localPosition = new Vector3(0f, -(RadioExterior + 0.032f), -0.003f);
         ayuda.color = TextoTenue;
         ayuda.text = nivel == Nivel.Principal ? "Apunta con el indice derecho y pellizca  -  centro: cerrar"
@@ -672,7 +672,7 @@ public class MenuRadial : MonoBehaviour
         }
     }
 
-    static TextMeshPro Texto(Transform padre, float tamMax, float tamMin, float ancho, float alto, bool negrita)
+    static TextMeshPro Texto(Transform padre, float tamMax, float tamMin, float ancho, float alto, Letra letra)
     {
         var tx = new GameObject("Texto").AddComponent<TextMeshPro>();
         tx.transform.SetParent(padre, false);
@@ -681,7 +681,7 @@ public class MenuRadial : MonoBehaviour
         tx.fontSizeMin = tamMin;
         tx.alignment = TextAlignmentOptions.Center;
         tx.rectTransform.sizeDelta = new Vector2(ancho, alto);
-        tx.fontStyle = negrita ? FontStyles.Bold : FontStyles.Normal;
+        Letras.Aplicar(tx, letra);
         tx.color = TextoClaro;
         return tx;
     }

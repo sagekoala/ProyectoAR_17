@@ -105,6 +105,7 @@ public static class PropiedadesSuperficie
     {
         var go = new GameObject("Aviso");
         var t = go.AddComponent<TextMeshPro>();
+        Letras.Aplicar(t, Letra.Titulo);
         t.text = texto;
         t.fontSize = 1.5f;
         t.color = Color.white;

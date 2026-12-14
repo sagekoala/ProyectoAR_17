@@ -212,15 +212,15 @@ public class Tutorial : MonoBehaviour
         mr.sharedMaterial = mat;
         mr.enabled = mat != null;
 
-        titulo = Texto(new Vector2(0f, 0.052f), new Vector2(Ancho - 0.04f, 0.045f), 0.4f, 0.2f, true);
-        cuerpo = Texto(new Vector2(0f, -0.022f), new Vector2(Ancho - 0.04f, 0.1f), 0.24f, 0.12f, false);
-        pie = Texto(new Vector2(0f, -0.088f), new Vector2(Ancho - 0.04f, 0.025f), 0.15f, 0.08f, false);
+        titulo = Texto(new Vector2(0f, 0.052f), new Vector2(Ancho - 0.04f, 0.045f), 0.4f, 0.2f, Letra.Titulo);
+        cuerpo = Texto(new Vector2(0f, -0.022f), new Vector2(Ancho - 0.04f, 0.1f), 0.24f, 0.12f, Letra.Texto);
+        pie = Texto(new Vector2(0f, -0.088f), new Vector2(Ancho - 0.04f, 0.025f), 0.15f, 0.08f, Letra.Texto);
         pie.color = TextoTenue;
 
         panel.gameObject.SetActive(false);
     }
 
-    TextMeshPro Texto(Vector2 pos, Vector2 tam, float max, float min, bool negrita)
+    TextMeshPro Texto(Vector2 pos, Vector2 tam, float max, float min, Letra letra)
     {
         var tx = new GameObject("Texto").AddComponent<TextMeshPro>();
         tx.transform.SetParent(panel, false);
@@ -230,7 +230,7 @@ public class Tutorial : MonoBehaviour
         tx.fontSizeMax = max;
         tx.fontSizeMin = min;
         tx.alignment = TextAlignmentOptions.Center;
-        tx.fontStyle = negrita ? FontStyles.Bold : FontStyles.Normal;
+        Letras.Aplicar(tx, letra);
         tx.color = TextoClaro;
         return tx;
     }

@@ -128,6 +128,7 @@ public class Manipulador : MonoBehaviour
         var texto = new GameObject("Etiqueta");
         texto.transform.SetParent(transform, false);
         etiqueta = texto.AddComponent<TextMeshPro>();
+        Letras.Aplicar(etiqueta, Letra.Negrita);
         etiqueta.fontSize = 0.35f;
         etiqueta.alignment = TextAlignmentOptions.Center;
         etiqueta.rectTransform.sizeDelta = new Vector2(1.4f, 0.3f);

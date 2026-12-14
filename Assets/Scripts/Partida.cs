@@ -102,6 +102,7 @@ public class Partida : MonoBehaviour
         {
             var go = new GameObject("Marcador");
             marcador = go.AddComponent<TextMeshPro>();
+            Letras.Aplicar(marcador, Letra.Titulo);
             marcador.fontSize = 0.5f;
             marcador.alignment = TextAlignmentOptions.Center;
             marcador.rectTransform.sizeDelta = new Vector2(1.2f, 0.4f);

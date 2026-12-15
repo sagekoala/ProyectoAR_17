@@ -54,6 +54,9 @@ public class Manipulador : MonoBehaviour
 
     enum Estado { Libre, Cogida, Escalando }
 
+    // Hay una planta cogida: Navegacion no usa el pellizco izquierdo (aqui sirve para escalar).
+    public static bool Sujetando { get; private set; }
+
     struct Mano
     {
         public bool vista;
@@ -64,7 +67,12 @@ public class Manipulador : MonoBehaviour
         public Quaternion giro;     // orientacion de la mano (Z = adelante, Y = dorso)
     }
 
-    Estado estado = Estado.Libre;
+    Estado estadoActual = Estado.Libre;
+    Estado estado
+    {
+        get => estadoActual;
+        set { estadoActual = value; Sujetando = value != Estado.Libre; }
+    }
     Mano der, izq;
     bool pellizcoDer, pellizcoIzq, pellizcoDerAntes;
     float derVistaEn = -10f, izqVistaEn = -10f;
@@ -176,7 +184,7 @@ public class Manipulador : MonoBehaviour
         else
         {
             if (!pellizcoDer) Soltar("pellizco suelto");
-            else if (estado == Estado.Cogida && pellizcoIzq) EmpezarEscala();
+            else if (estado == Estado.Cogida && pellizcoIzq && !Navegacion.Activa) EmpezarEscala();
             else if (estado == Estado.Escalando && !pellizcoIzq) TerminarEscala();
 
             if (estado == Estado.Cogida) Trasladar(cam, hayRayo, origen, dir);

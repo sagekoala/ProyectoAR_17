@@ -53,6 +53,10 @@ explica un gesto cada vez y pasa solo al siguiente cuando el juego ve que lo has
 | Mover una planta (modo Mover) | Pellizca con la derecha sobre la planta (anillo ámbar) y apunta a otra superficie real: la planta se desliza hasta ahí y se orienta según ella (de pie en suelo o mesa, hacia fuera en la pared, colgando del techo). Suelta el pellizco para dejarla | `Manipulador` |
 | Girar una planta (modo Mover) | Con la planta cogida, gira la muñeca derecha como una llave: la planta gira alrededor de su eje (x1,5) | `Manipulador` |
 | Escalar una planta (modo Mover) | Con la planta cogida, pellizca también con la izquierda y separa o junta las manos (x0,4 a x2,5, se ve el valor). Mientras escalas no se mueve ni gira | `Manipulador` |
+| Cambiar de lugar | Menú **Moverse > Lugar**: sala real (realidad mixta) o **invernadero virtual** (realidad virtual). Cambiar empieza una partida nueva | `Invernadero` |
+| Saltar (invernadero, método Salto) | Pellizca con la **izquierda**: sale un arco de la mano. Apunta al suelo (círculo verde; rojo si ahí no se puede), gira la muñeca para elegir hacia dónde mirar al llegar y suelta | `Navegacion` |
+| Tirar del mundo (invernadero, método Tirar) | Pellizca el aire con la **izquierda** y tira como de una cuerda: avanzas hacia donde tiras. Al soltar sigues un poco y frenas | `Navegacion` |
+| Ir con el mapa (invernadero, método Mapa) | Pellizca con la **izquierda**: aparece una maqueta del invernadero con tu figurita bajo los dedos. Arrástrala a donde quieras ir y suelta | `Navegacion` |
 | Cambiar la planta de una superficie (modo Auto) | Mira la superficie y haz pulgar arriba | `ControlSuperficies` |
 | Nueva partida (tras el FIN) | Mira tu palma 1,5 s | `Partida` |
 
@@ -64,6 +68,7 @@ explica un gesto cada vez y pasa solo al siguiente cuando el juego ve que lo has
 - **Regar** (gota, azul), **Podar** (tijeras, naranja) y **Mover** (cruz de flechas, lila):
   cambian lo que hace la mano derecha.
 - **Plantas >** (brote): abre el submenú de plantas.
+- **Moverse >** (huellas, azul): abre el submenú de lugar y navegación.
 - **Ajustes >** (engranaje): abre el submenú de ajustes.
 
 **Submenú de plantas (con una miniatura 3D girando de cada una):**
@@ -88,6 +93,17 @@ apuntando (en las plantas, si beben poco o mucho) o, si no, lo que tiene la mano
 | Ver sala | Sí / No | Enseña la malla de la sala de MRUK (`EffectMesh - Global Mesh`), si las gafas dan la sala (`Sala`) |
 | Tutorial | Saltar / Repetir | Salta el tutorial en marcha o lo vuelve a empezar con una partida nueva (`Tutorial`) |
 
+**Submenú Moverse** (como Ajustes: cada pellizco cambia el valor y el menú sigue abierto):
+
+| Opción | Valores | Qué hace |
+|---|---|---|
+| Lugar | Sala real / Invernadero | Cambia de lugar y empieza una partida nueva |
+| Método | Salto / Tirar / Mapa | Qué hace el pellizco izquierdo en el invernadero |
+| Giro | Sí / No | Al saltar, girar la muñeca elige hacia dónde mirar al llegar |
+| Velocidad | Lenta / Media / Rápida | Al tirar del mundo: x1,5 / x2,5 / x4 lo que mueves la mano |
+| Viñeta | Sí / No | Oscurece los lados de la vista mientras te deslizas (comodidad) |
+| Entrada | Ir | Te devuelve a la puerta del invernadero |
+
 ## Mover plantas: selección y manipulación
 
 Modo **Mover** del menú (`Manipulador`, cálculos en `Geometria/GeometriaManipulacion`). Sirve
@@ -105,6 +121,44 @@ anillo en la base de la planta con el mismo color; texto con el nombre y qué ha
 línea lila entre las manos y el factor (`x1,30`).
 
 La escala de cada planta se guarda en `Manipulable` y se multiplica por la del ajuste *Escala*.
+
+## Navegación: el invernadero
+
+En la sala real te mueves andando. Para navegar hace falta un sitio más grande que la habitación:
+el **invernadero virtual** (`Invernadero`), de 8 x 14 m, con dos bancales de tierra, dos mesas
+de cultivo, paredes y tejado de cristal, cielo y hierba. Se entra desde **Moverse > Lugar**:
+
+- Se apagan el passthrough (`OVRPassthroughLayer`), la oclusión con la profundidad real y la
+  malla de la sala. Como ya no ves tus manos, se dibujan unos **guantes de jardinero** que siguen
+  tus articulaciones (`Guantes`).
+- Las semillas, el modo Mover y la poda funcionan igual: el rayo (`RealidadMeta.Rayo`) choca con
+  las superficies del invernadero (cajas, `GeometriaNavegacion.RayoCaja`) en vez de con la sala.
+  Los bancales y mesas son "mesa" (bonsái), las paredes de cristal "pared" y el tejado "techo".
+- Cada lugar es un jardín distinto: cambiar de lugar empieza una partida nueva.
+
+La navegación usa la mano **izquierda**, que en el juego solo abre el menú, y deja la derecha
+para las herramientas. Hay tres métodos, a elegir en *Moverse > Método*:
+
+| Método | Técnica | Por qué |
+|---|---|---|
+| **Salto** | Teletransporte con **arco parabólico** desde los nudillos (dirección hombro-nudillos, como el rayo de Mover). Círculo de destino verde o rojo y flecha de orientación; **girar la muñeca** (x2) elige hacia dónde mirar al llegar. Fundido a negro de 0,3 s | Rápido y sin mareo. El arco deja apuntar al suelo lejano sin levantar el brazo. Elegir la orientación con la muñeca evita tener que girarse de verdad |
+| **Tirar** | ***Grab the air***: pellizcas el aire y el mundo sigue a tu mano en horizontal (x1,5 / x2,5 / x4), con inercia al soltar y viñeta | Movimiento continuo y preciso para acercarte a una planta. Es un gesto físico (tirar de una cuerda) que se entiende sin explicación |
+| **Mapa** | **Selección sobre plano** (*world in miniature*): maqueta 1:30 que aparece con tu figurita bajo los dedos; la arrastras al destino y viajas en línea recta (0,6 a 2 s, con viñeta). La maqueta muestra las plantas: verdes, marrones si tienen sed, oscuras si están secas | Para cruzar el invernadero de una vez y para planificar: ves dónde están las plantas que tienen sed antes de ir |
+
+Reglas comunes:
+
+- No se puede atravesar las paredes navegando, ni aparecer encima de un bancal o una mesa (el
+  círculo se pone rojo).
+- La navegación se para con el menú abierto y con una planta cogida en modo Mover (ahí el
+  pellizco izquierdo escala).
+- *Entrada* te devuelve a la puerta si te pierdes.
+- Navegar **mueve el invernadero alrededor de ti**, no la cámara: para quien lo ve es lo mismo, y
+  así no se toca el seguimiento de Meta ni el anclaje de la sala de MRUK. Lo plantado en el
+  invernadero cuelga de su raíz y se mueve con él (`Invernadero.Adoptar`).
+
+Feedback: arco a trazos y círculo verde o rojo; flecha de orientación; anillo azul en el punto
+que agarras al tirar; en el mapa, tu figurita, el destino y el camino. Comodidad: fundido al
+saltar y viñeta (`Vineta`) al deslizarte, que se puede quitar.
 
 ## Letras
 
@@ -164,7 +218,7 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
 `[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`, `[AR] mover`, `[AR] tutorial`,
-`[AR] letras`.
+`[AR] letras`, `[AR] invernadero`, `[AR] navegacion`.
 
 Para saber por qué algo no responde:
 
@@ -181,7 +235,7 @@ que el Play vaya cada vez más lento. Para verlos, `Registro.Detallado = true` e
 
 ## Tests
 
-Los cálculos del modo Mover y del panel del tutorial (`Assets/Scripts/Geometria`, ensamblado
+Los cálculos del modo Mover, de la navegación y del panel del tutorial (`Assets/Scripts/Geometria`, ensamblado
 `ProyectoAR.Geometria`) y el avance del tutorial (`Assets/Scripts/Logica`, ensamblado
 `ProyectoAR.Logica`) tienen tests de EditMode en `Assets/Tests/EditMode`: *Window > General >
 Test Runner > EditMode > Run All*.

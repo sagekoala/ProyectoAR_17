@@ -7,6 +7,7 @@ using UnityEngine;
 //    escribe profundidad (Resources/OcluyeSala), asi que lo virtual que quede detras de una mesa o
 //    una pared se esconde igualmente.
 //  - Si no, oculta (con profundidad, la oclusion la hace Oclusion con el shader de las plantas).
+//  - En el Invernadero, siempre oculta: la sala real no esta.
 // Solo funciona si las gafas dan la sala a la app (por Link si; en la build depende del permiso).
 // El bloque empieza desactivado en la escena: se activa oculto para que MRUK lo construya.
 // Log: [AR] sala
@@ -63,7 +64,8 @@ public class Sala : MonoBehaviour
         proximo = Time.time + Intervalo;
 
         bool sinProfundidad = Oclusion.Modo != ModoOclusion.No && !Oclusion.Disponible;
-        var estado = Ver ? Estado.Visible
+        var estado = Invernadero.Activo ? Estado.Oculta
+                   : Ver ? Estado.Visible
                    : sinProfundidad && matOcluye != null ? Estado.Ocluye
                    : Estado.Oculta;
         int mallas = malla.EffectMeshObjects.Count;

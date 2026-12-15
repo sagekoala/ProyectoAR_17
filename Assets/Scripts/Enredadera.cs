@@ -38,6 +38,7 @@ public class Enredadera : MonoBehaviour
         e.Construir(normal.sqrMagnitude > 1e-8f ? normal.normalized : Vector3.up);
         go.AddComponent<Sed>().Ritmo = Sed.RitmoDe("Enredadera");
         Manipulable.Anadir(go, normal);
+        Invernadero.Adoptar(go);
         todas.Add(e);
         return e;
     }

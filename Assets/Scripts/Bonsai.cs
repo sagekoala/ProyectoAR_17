@@ -48,6 +48,7 @@ public class Bonsai : MonoBehaviour
         b.Construir();
         go.AddComponent<Sed>().Ritmo = Sed.RitmoDe("Bonsai");
         Manipulable.Anadir(go, normal);
+        Invernadero.Adoptar(go);
         todos.Add(b);
         return b;
     }

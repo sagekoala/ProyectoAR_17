@@ -12,6 +12,7 @@ public enum ModoOclusion { Suave, Dura, No }
 //  - Los materiales usan el shader ProyectoAR/Oclusion: SeedMat ya lo lleva, y Convertir() pasa a
 //    el los materiales de los modelos descargados.
 //  - Modo (suave/dura/no) y ManosTapan se cambian desde Ajustes del menu.
+//  - En el Invernadero no hay oclusion (lo real no se ve): Invernadero llama a Refrescar.
 // Requisitos (Project Setup Tool de Meta): features de OpenXR 'Meta Quest: Occlusion' y
 // 'Meta Quest: Session', Vulkan, render mode Single Pass Instanced y permiso de escena. Por Link,
 // ademas, 'Spatial Data over Meta Quest Link' en la app de Link del PC.
@@ -111,10 +112,14 @@ public class Oclusion : MonoBehaviour
         Debug.Log("[AR] oclusion: EnvironmentDepthManager en marcha, esperando la profundidad");
     }
 
+    // Vuelve a aplicar el modo (al entrar o salir del Invernadero).
+    public static void Refrescar() => Aplicar();
+
     static void Aplicar()
     {
         if (profundidad == null) return;
-        profundidad.OcclusionShadersMode = modo switch
+        var efectivo = Invernadero.Activo ? ModoOclusion.No : modo;
+        profundidad.OcclusionShadersMode = efectivo switch
         {
             ModoOclusion.Dura => OcclusionShadersMode.HardOcclusion,
             ModoOclusion.No => OcclusionShadersMode.None,

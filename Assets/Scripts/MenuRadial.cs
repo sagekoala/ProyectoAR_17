@@ -4,14 +4,16 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Hands;
 
-// Menu radial con las manos, en tres niveles:
+// Menu radial con las manos, en cuatro niveles:
 //   Principal (acciones, con iconos): Semillas (lanzar la planta elegida), Regar, Podar, Mover,
-//   Plantas > y Ajustes > (abren los submenus).
+//   Plantas >, Moverse > y Ajustes > (abren los submenus).
 //   Plantas (con una miniatura 3D de cada planta): Auto, Bonsai, Enredadera y los modelos que
 //   esten en Resources/Plantas (ver docs/PLANTAS.md). Elegir una deja la mano en modo Semillas.
+//   Moverse: lugar (sala real o Invernadero virtual), metodo de navegacion (salto, tirar del
+//   mundo, mapa), giro con la muneca, velocidad, vineta y volver a la entrada (ver Navegacion).
 //   Ajustes: dificultad, escala de las plantas, oclusion, manos que tapan, ver la sala y el
-//   tutorial (saltarlo o repetirlo). Cada pellizco pasa al valor siguiente y el menu sigue
-//   abierto (ver Ajustes y Tutorial).
+//   tutorial (saltarlo o repetirlo). En estos dos, cada pellizco pasa al valor siguiente y el menu
+//   sigue abierto (ver Ajustes y Tutorial).
 // Manejo (pensado para que no haya aperturas ni elecciones sin querer):
 //   - Mira la palma de la mano IZQUIERDA abierta (3 de 4 dedos estirados bastan): la rueda aparece
 //     encima de ella, mirandote, y la sigue (suavizada, mas aun mientras apuntas). Girar la mano
@@ -103,8 +105,8 @@ public class MenuRadial : MonoBehaviour
     static float libreDesde;
     static bool esperarSoltarPellizco;
 
-    enum Nivel { Principal, Plantas, Ajustes }
-    enum Icono { Ninguno, Semilla, Gota, Tijeras, Mover, Brote, Auto, Engranaje }
+    enum Nivel { Principal, Plantas, Moverse, Ajustes }
+    enum Icono { Ninguno, Semilla, Gota, Tijeras, Mover, Brote, Auto, Engranaje, Pasos }
 
     class Opcion
     {
@@ -542,6 +544,13 @@ public class MenuRadial : MonoBehaviour
             });
             opciones.Add(new Opcion
             {
+                nombre = "Moverse", texto = "Moverse  >",
+                categoria = Invernadero.Activo ? "EN EL INVERNADERO" : "SALA REAL O INVERNADERO",
+                acento = Azul, icono = Icono.Pasos, submenu = Nivel.Moverse,
+                esActual = () => false
+            });
+            opciones.Add(new Opcion
+            {
                 nombre = "Ajustes", texto = "Ajustes  >", categoria = "DIFICULTAD, OCLUSION, SALA",
                 acento = Gris, icono = Icono.Engranaje, submenu = Nivel.Ajustes,
                 esActual = () => false
@@ -554,6 +563,21 @@ public class MenuRadial : MonoBehaviour
             AnadirPlanta("Enredadera", Verde, Icono.Ninguno, "Enredadera", Sedienta("Enredadera"));
             foreach (var m in PlantaModelo.Modelos)
                 if (PlantaModelo.Hay(m)) AnadirPlanta(m, Verde, Icono.Ninguno, m, Sedienta(m));
+        }
+        else if (nivel == Nivel.Moverse)
+        {
+            AnadirAjuste("Lugar", "CAMBIAR EMPIEZA PARTIDA NUEVA", VerdeClaro,
+                Invernadero.Cambiar, () => Invernadero.Activo ? "Invernadero" : "Sala real");
+            AnadirAjuste("Metodo", "CON EL PELLIZCO IZQUIERDO", Azul,
+                Navegacion.SiguienteMetodo, () => Navegacion.TextoMetodo);
+            AnadirAjuste("Giro", "AL SALTAR, GIRA LA MUNECA", Azul,
+                Navegacion.CambiarGiro, () => Ajustes.SiNo(Navegacion.GiroConMuneca));
+            AnadirAjuste("Velocidad", "AL TIRAR DEL MUNDO", Naranja,
+                Navegacion.SiguienteVelocidad, () => Navegacion.TextoVelocidad);
+            AnadirAjuste("Vineta", "OSCURECE LOS LADOS AL MOVERTE", Gris,
+                Navegacion.CambiarVineta, () => Ajustes.SiNo(Navegacion.ConVineta));
+            AnadirAjuste("Entrada", "VUELVE A LA PUERTA", Verde,
+                Invernadero.VolverALaEntrada, () => Invernadero.Activo ? "Ir" : "-");
         }
         else
         {
@@ -807,6 +831,11 @@ public class MenuRadial : MonoBehaviour
             titulo.text = "< Volver";
             subtitulo.text = "AJUSTES";
         }
+        else if (nivel == Nivel.Moverse)
+        {
+            titulo.text = "< Volver";
+            subtitulo.text = Invernadero.Activo ? "INVERNADERO" : "SALA REAL";
+        }
         else
         {
             titulo.text = Seleccion.Modo == ModoMano.Semilla ? Bonito(Seleccion.Planta) : Seleccion.Modo.ToString();
@@ -857,6 +886,13 @@ public class MenuRadial : MonoBehaviour
             case Icono.Auto:
                 Anillo(p, 0.4f * s, 0.47f * s, col);
                 Brote(p + new Vector3(0f, -0.02f * s, 0f), s * 0.6f, col);
+                break;
+            case Icono.Pasos:
+                // Dos huellas de pie, una adelantada.
+                Elipse(p + new Vector3(-0.17f * s, -0.16f * s, 0f), 0.12f * s, 0.21f * s, -8f, col);
+                Circulo(p + new Vector3(-0.2f * s, 0.12f * s, 0f), 0.075f * s, col, 0f, false);
+                Elipse(p + new Vector3(0.17f * s, 0.06f * s, 0f), 0.12f * s, 0.21f * s, 8f, col);
+                Circulo(p + new Vector3(0.2f * s, 0.34f * s, 0f), 0.075f * s, col, 0f, false);
                 break;
             case Icono.Engranaje:
                 Anillo(p, 0.15f * s, 0.31f * s, col);

@@ -96,6 +96,7 @@ public class PlantaModelo : MonoBehaviour
         raiz.transform.localScale = Vector3.one * 0.05f;
         raiz.AddComponent<Sed>().Ritmo = Sed.RitmoDe(nombre);
         Manipulable.Anadir(raiz, normal);
+        Invernadero.Adoptar(raiz);
         todas.Add(planta);
         Debug.Log("[AR] planta: " + nombre + " (modelo)");
     }

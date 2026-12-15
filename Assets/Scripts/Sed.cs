@@ -32,6 +32,8 @@ public class Sed : MonoBehaviour
     public static event Action PlantaNacida;
     public static event Action PlantaRegada;
     public static int Total => todas.Count;
+    // Todas las plantas (el Mapa de Navegacion las dibuja).
+    public static IReadOnlyList<Sed> Todas => todas;
 
     public float Agua { get; private set; } = 1f;
     public bool EstaSeca { get; private set; }

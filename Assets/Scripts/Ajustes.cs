@@ -85,6 +85,7 @@ public static class Ajustes
                 _ => "Suave",
             };
             // Sin profundidad (p. ej. por Link) tapa la malla de la sala, si la hay; si no, nada.
+            if (Invernadero.Activo) return modo + " (fuera)";
             if (Oclusion.Modo == ModoOclusion.No || Oclusion.Disponible) return modo;
             return Sala.Ocluye ? modo + " (sala)" : modo + " (sin prof.)";
         }

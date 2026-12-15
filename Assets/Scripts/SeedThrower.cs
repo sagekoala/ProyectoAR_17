@@ -47,6 +47,18 @@ public class SeedThrower : MonoBehaviour
         go.AddComponent<SeedThrower>();
     }
 
+    void OnEnable() { Invernadero.LugarCambiado += QuitarSemillas; }
+    void OnDisable() { Invernadero.LugarCambiado -= QuitarSemillas; }
+
+    // Al cambiar de lugar, las semillas del lugar anterior (en vuelo o en el suelo) sobran.
+    void QuitarSemillas()
+    {
+        foreach (var s in vuelo) if (s.t != null) Destroy(s.t.gameObject);
+        vuelo.Clear();
+        foreach (var t in aterrizadas) if (t != null) Destroy(t.gameObject);
+        aterrizadas.Clear();
+    }
+
     void Update()
     {
         bool hayMano = LeerMano(out Vector3 punto, out float dist);
@@ -192,6 +204,7 @@ public class SeedThrower : MonoBehaviour
     void Aterrizar(Transform t, Vector3 punto, Camera cam)
     {
         t.position = punto;
+        Invernadero.Adoptar(t.gameObject); // en el invernadero, la semilla se mueve con el
         aterrizadasTotal++;
 
         string tipo = "?";

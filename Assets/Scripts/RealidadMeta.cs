@@ -6,7 +6,8 @@ using UnityEngine.XR.Hands;
 
 // Puente entre los scripts del juego y el SDK de Meta (antes usaban AR Foundation):
 //  - Rayo(): rayos contra la profundidad real (EnvironmentRaycastManager de MRUK). No necesita la
-//    sala escaneada; espera solo al permiso de escena, que pide MRUK al arrancar.
+//    sala escaneada; espera solo al permiso de escena, que pide MRUK al arrancar. En el
+//    Invernadero (realidad virtual) chocan con sus superficies en vez de con la sala real.
 //  - Articulacion(): posicion en el mundo de una articulacion de la mano (XR Hands), usando el
 //    espacio de seguimiento del rig de Meta (OVRCameraRig) en lugar del XROrigin.
 //  - TipoSegunSala(): suelo/pared/techo/mesa segun las anclas de la sala de las gafas (MRUK),
@@ -33,6 +34,7 @@ public static class RealidadMeta
     // Igual, y ademas la normal que calcula Meta en el punto de impacto.
     public static bool Rayo(Vector3 origen, Vector3 dir, out Vector3 punto, out Vector3 normal)
     {
+        if (Invernadero.Activo) return Invernadero.Rayo(origen, dir, out punto, out normal);
         punto = Vector3.zero;
         normal = Vector3.up;
         var r = Rayos();
@@ -43,7 +45,7 @@ public static class RealidadMeta
         return true;
     }
 
-    public static bool HayRayos => Rayos() != null;
+    public static bool HayRayos => Invernadero.Activo || Rayos() != null;
 
     static EnvironmentRaycastManager Rayos()
     {
@@ -93,6 +95,16 @@ public static class RealidadMeta
                 " (OpenXR > Hand Tracking Subsystem debe estar activo)");
         }
         return ok ? manos : null;
+    }
+
+    // Altura del suelo real: el origen del seguimiento esta en el suelo (Floor Level).
+    public static float AlturaSuelo
+    {
+        get
+        {
+            var espacio = EspacioSeguimiento();
+            return espacio != null ? espacio.position.y : 0f;
+        }
     }
 
     // TrackingSpace del OVRCameraRig de la escena (se busca una vez y se guarda).
@@ -155,6 +167,7 @@ public static class RealidadMeta
     // Devuelve la etiqueta MRUK usada, o null si no se ha cambiado nada.
     public static string AjustarConSala(ref string tipo, ref Vector3 normal, Vector3 punto, Vector3 vista)
     {
+        if (Invernadero.Activo) return null; // la sala real no cuenta en el invernadero
         if (!TipoSegunSala(punto, DistanciaSala, out string tipoSala, out string etiqueta, out Vector3 nSala)) return null;
         if (tipoSala != tipo && nSala.sqrMagnitude > 1e-6f)
         {

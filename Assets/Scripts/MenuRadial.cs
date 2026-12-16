@@ -11,9 +11,9 @@ using UnityEngine.XR.Hands;
 //   esten en Resources/Plantas (ver docs/PLANTAS.md). Elegir una deja la mano en modo Semillas.
 //   Moverse: lugar (sala real o Invernadero virtual), metodo de navegacion (salto, tirar del
 //   mundo, mapa), giro con la muneca, velocidad, vineta y volver a la entrada (ver Navegacion).
-//   Ajustes: dificultad, escala de las plantas, oclusion, manos que tapan, ver la sala y el
-//   tutorial (saltarlo o repetirlo). En estos dos, cada pellizco pasa al valor siguiente y el menu
-//   sigue abierto (ver Ajustes y Tutorial).
+//   Ajustes: dificultad, escala de las plantas, oclusion, manos que tapan, ver la sala, el
+//   tutorial (saltarlo o repetirlo) y el volumen del sonido. En estos dos, cada pellizco pasa al
+//   valor siguiente y el menu sigue abierto (ver Ajustes y Tutorial).
 // Manejo (pensado para que no haya aperturas ni elecciones sin querer):
 //   - Mira la palma de la mano IZQUIERDA abierta (3 de 4 dedos estirados bastan): la rueda aparece
 //     encima de ella, mirandote, y la sigue (suavizada, mas aun mientras apuntas). Girar la mano
@@ -149,6 +149,8 @@ public class MenuRadial : MonoBehaviour
     }
 
     int iluminada = -1;
+    int iluminadaSonada = -1;  // para el clic al pasar de una opcion a otra
+    float elegidoEn = -1f;
     bool enCentro;
     float abiertoEn;
     float conPalmaHasta;      // ultima vez que la palma izquierda se veia y te miraba
@@ -218,6 +220,8 @@ public class MenuRadial : MonoBehaviour
             if (pegada >= 0) iluminada = pegada; else enCentro = true;
         }
         Guardar(iluminada >= 0 ? iluminada : enCentro ? Centro : -1);
+        if (iluminada >= 0 && iluminada != iluminadaSonada) Sonidos.Sonar(Sonido.MenuApuntar, posRueda);
+        iluminadaSonada = iluminada;
 
         if (pellizcoNuevo)
         {
@@ -229,7 +233,7 @@ public class MenuRadial : MonoBehaviour
             else if (elegida == Centro)
             {
                 if (nivel == Nivel.Principal) { Debug.Log("[AR] menu: cerrado desde el centro"); Cerrar(); }
-                else CambiarNivel(Nivel.Principal);
+                else { Elegido(); CambiarNivel(Nivel.Principal); }
             }
             if (!Abierto) return;
         }
@@ -411,6 +415,7 @@ public class MenuRadial : MonoBehaviour
         palmaDesde = -1f;
         punoDesde = -1f;
         CambiarNivel(Nivel.Principal);
+        Sonidos.Sonar(Sonido.MenuAbrir, posRueda);
         Debug.Log("[AR] menu: abierto");
     }
 
@@ -420,6 +425,7 @@ public class MenuRadial : MonoBehaviour
         Construir();
         abiertoEn = Time.time;
         iluminada = -1;
+        iluminadaSonada = -1;
         enCentro = false;
         haySuave = false;
         pegada = -1;
@@ -431,14 +437,23 @@ public class MenuRadial : MonoBehaviour
 
     void Activar(Opcion o)
     {
+        Elegido();
         if (AbreSubmenu(o)) { CambiarNivel(o.submenu); return; }
         Debug.Log("[AR] menu: elegido " + o.nombre);
         o.elegir();
         if (!o.seQueda) Cerrar();
     }
 
+    void Elegido()
+    {
+        elegidoEn = Time.time;
+        Sonidos.Sonar(Sonido.MenuElegir, posRueda);
+    }
+
     void Cerrar()
     {
+        // Al elegir una opcion ya ha sonado la eleccion: no suena tambien el cierre.
+        if (Time.time - elegidoEn > 0.2f) Sonidos.Sonar(Sonido.MenuCerrar, posRueda);
         Abierto = false;
         libreDesde = Time.time + PausaTrasCerrar;
         esperarSoltarPellizco = pellizcando;
@@ -593,6 +608,8 @@ public class MenuRadial : MonoBehaviour
                 Ajustes.CambiarSala, () => Ajustes.SiNo(Ajustes.VerSala));
             AnadirAjuste("Tutorial", "GUIA PASO A PASO", Verde,
                 Tutorial.CambiarDesdeMenu, () => Tutorial.Activo ? "Saltar" : "Repetir");
+            AnadirAjuste("Sonido", "VOLUMEN DE LOS EFECTOS", Naranja,
+                Sonidos.SiguienteVolumen, () => Sonidos.TextoVolumen);
         }
 
         // Con muchas opciones (submenu de plantas) los sectores son estrechos: rueda mas grande.

@@ -54,6 +54,8 @@ public class Regadera : MonoBehaviour
 
         if (der) Chorro(GestureRecognizer.PalmaDer, GestureRecognizer.NormalPalmaDer, dt, ref acumDer);
         if (izq) Chorro(GestureRecognizer.PalmaIzq, GestureRecognizer.NormalPalmaIzq, dt, ref acumIzq);
+        if (der) Sonidos.Regando(GestureRecognizer.PalmaDer);
+        else if (izq) Sonidos.Regando(GestureRecognizer.PalmaIzq);
 
         MoverGotas(dt);
 

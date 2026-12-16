@@ -89,6 +89,7 @@ public class Podadora : MonoBehaviour
         var sed = planta.GetComponent<Sed>();
         if (sed != null) sed.Aliviar(AguaAlPodar);
         if (instancia != null) instancia.Soltar(punto, color, planta.transform.lossyScale.x);
+        Sonidos.Sonar(Sonido.Poda, punto);
         Debug.Log("[AR] poda: " + planta.name);
         PlantaPodada?.Invoke();
     }

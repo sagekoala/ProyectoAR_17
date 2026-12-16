@@ -12,7 +12,8 @@ public class Sed : MonoBehaviour
     public static float SegundosHastaSeca => Ajustes.SegundosHastaSeca; // de agua llena a seca (segun la dificultad)
     const float EsperaInicial = 6f;               // no empieza a secarse mientras crece
     const float SegundosParaLlenar = 2f;          // regando sin parar
-    const float AguaEmpiezaMarron = 0.5f;
+    const float AguaEmpiezaMarron = 0.5f;         // aviso de sed (Sonidos)
+    const float AguaUrgente = 0.2f;               // segundo aviso, mas agudo
     const float AnguloChorro = 25f;               // grados alrededor de la direccion de la palma
     const float AlcanceChorro = 1.5f;             // metros (lo que llegan las gotas de Regadera)
 
@@ -69,6 +70,7 @@ public class Sed : MonoBehaviour
     MaterialPropertyBlock bloque;
     float nacio;
     float marronPintado = -1f;
+    int avisoSed;             // 0 nada, 1 tiene sed, 2 urgente (ya ha sonado)
 
     public static int Vivas
     {
@@ -110,7 +112,9 @@ public class Sed : MonoBehaviour
             float dist = hacia.magnitude;
             if (dist > AlcanceChorro || dist < 1e-4f) continue;
             if (Vector3.Angle(direccion, hacia) > AnguloChorro) continue;
+            bool llena = s.Agua >= 1f;
             s.Agua = Mathf.Min(1f, s.Agua + dt / SegundosParaLlenar);
+            if (!llena && s.Agua >= 1f) Sonidos.Sonar(Sonido.PlantaLlena, s.transform.position);
             regadas++;
         }
         if (regadas > 0) PlantaRegada?.Invoke();
@@ -144,6 +148,7 @@ public class Sed : MonoBehaviour
             piezas[i].GetPropertyBlock(bloque);
             originales[i] = bloque.HasColor(propiedad[i]) ? bloque.GetColor(propiedad[i]) : mat.GetColor(propiedad[i]);
         }
+        Sonidos.Sonar(Sonido.Brote, transform.position);
     }
 
     void OnDestroy()
@@ -162,10 +167,16 @@ public class Sed : MonoBehaviour
         {
             EstaSeca = true;
             Pintar(1f, ColorMuerta);
+            Sonidos.Sonar(Sonido.Seca, transform.position);
             Debug.Log("[AR] planta: " + name + " se ha secado (vivas " + Vivas + ", secas " + Secas + ")");
             SeHaSecado?.Invoke();
             return;
         }
+
+        // Aviso con sonido en la planta: se oye de donde viene aunque este detras.
+        int nivelSed = Agua < AguaUrgente ? 2 : Agua < AguaEmpiezaMarron ? 1 : 0;
+        if (nivelSed > avisoSed) Sonidos.Sonar(Sonido.Sed, transform.position, 1f, nivelSed == 2 ? 1.25f : 1f);
+        avisoSed = nivelSed;
 
         float marron = Mathf.InverseLerp(AguaEmpiezaMarron, 0f, Agua);
         if (Mathf.Abs(marron - marronPintado) > 0.02f) Pintar(marron, ColorSeca);

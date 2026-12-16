@@ -268,6 +268,7 @@ public class Manipulador : MonoBehaviour
         int elegida = GeometriaManipulacion.ElegirCaja(new Ray(origen, dir), cajas, MargenCaja, MargenPorMetro, Alcance);
         if (elegida >= 0)
         {
+            if (plantas[elegida] != apuntada) Sonidos.Sonar(Sonido.MoverApuntar, plantas[elegida].transform.position);
             apuntada = plantas[elegida];
             apuntadaEn = Time.time;
         }
@@ -292,6 +293,7 @@ public class Manipulador : MonoBehaviour
         giroBase = 0f;
         giro = 0f;
         superficie = "?";
+        Sonidos.Sonar(Sonido.MoverCoger, tr.position);
         Debug.Log("[AR] mover: cogida " + planta.Nombre + " a " +
                   Vector3.Distance(der.nudillo, tr.position).ToString("0.00") + " m");
     }
@@ -357,6 +359,7 @@ public class Manipulador : MonoBehaviour
             // Termina el deslizamiento: queda apoyada en la ultima superficie apuntada.
             var tr = cogida.transform;
             tr.SetPositionAndRotation(posObjetivo, RotacionObjetivo());
+            Sonidos.Sonar(Sonido.MoverSoltar, posObjetivo);
             Debug.Log("[AR] mover: soltada " + cogida.Nombre + " en " + superficie + ", giro " + giro.ToString("0") +
                       ", escala x" + cogida.Escala.ToString("0.00") + " (" + motivo + ")");
             bool cambio = Vector3.Distance(posObjetivo, posAlCoger) > MovidaMinima || Mathf.Abs(giro) > GiroMinimo

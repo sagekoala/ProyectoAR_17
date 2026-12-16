@@ -224,6 +224,7 @@ public class Navegacion : MonoBehaviour
         if (accion == Accion.Nada && !viajando) Frenar(cam, ref vineta);
 
         Activa = accion != Accion.Nada;
+        if (vineta > 0.02f) Sonidos.Viento(vineta / VinetaViaje); // aire al deslizarse
         Vineta.Intensidad = ConVineta ? vineta : 0f;
         Dibujar(cam);
     }
@@ -302,6 +303,7 @@ public class Navegacion : MonoBehaviour
             case MetodoNavegacion.Mapa:
                 accion = Accion.Mapa;
                 AbrirMapa(cam);
+                Sonidos.Sonar(Sonido.MapaAbrir, pellizco);
                 break;
         }
         Debug.Log("[AR] navegacion: empieza " + Metodo);
@@ -325,7 +327,11 @@ public class Navegacion : MonoBehaviour
         {
             case Accion.Apuntando:
                 if (!cancelar && hayChoque && destinoValido) EmpezarSalto();
-                else Debug.Log("[AR] navegacion: salto cancelado" + (cancelar ? " (menu)" : hayChoque ? " (ahi no se puede)" : " (el arco no toca nada)"));
+                else
+                {
+                    if (!cancelar) Sonidos.Sonar(Sonido.Error);
+                    Debug.Log("[AR] navegacion: salto cancelado" + (cancelar ? " (menu)" : hayChoque ? " (ahi no se puede)" : " (el arco no toca nada)"));
+                }
                 break;
             case Accion.Tirando:
                 if (cancelar) velocidad = Vector3.zero;
@@ -333,7 +339,11 @@ public class Navegacion : MonoBehaviour
             case Accion.Mapa:
                 if (mapa != null) mapa.gameObject.SetActive(false);
                 if (!cancelar && destinoMapaValido) EmpezarViaje(cam);
-                else Debug.Log("[AR] navegacion: mapa sin destino");
+                else
+                {
+                    if (!cancelar) Sonidos.Sonar(Sonido.Error);
+                    Debug.Log("[AR] navegacion: mapa sin destino");
+                }
                 break;
         }
     }
@@ -370,6 +380,7 @@ public class Navegacion : MonoBehaviour
         saltoDesde = Time.time;
         saltoDestinoLocal = Invernadero.Raiz.InverseTransformPoint(destino);
         saltoGiro = giroSalto;
+        Sonidos.Sonar(Sonido.Salto);
     }
 
     // Fundido a negro, salto en el momento mas oscuro y vuelta a ver.
@@ -469,6 +480,7 @@ public class Navegacion : MonoBehaviour
         viajeDuracion = Mathf.Clamp(distancia / VelocidadViaje, ViajeMin, ViajeMax);
         viajeDesde = Time.time;
         viajando = true;
+        Sonidos.Sonar(Sonido.Viaje);
         Debug.Log("[AR] navegacion: viaje de " + distancia.ToString("0.0") + " m en " + viajeDuracion.ToString("0.0") + " s");
     }
 

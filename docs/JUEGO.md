@@ -92,6 +92,7 @@ apuntando (en las plantas, si beben poco o mucho) o, si no, lo que tiene la mano
 | Manos tapan | Sí / No | Si las manos reales esconden lo virtual. Por defecto No, para ver la semilla entre los dedos |
 | Ver sala | Sí / No | Enseña la malla de la sala de MRUK (`EffectMesh - Global Mesh`), si las gafas dan la sala (`Sala`) |
 | Tutorial | Saltar / Repetir | Salta el tutorial en marcha o lo vuelve a empezar con una partida nueva (`Tutorial`) |
+| Sonido | Alto / Medio / Bajo / No | Volumen de los efectos de sonido (`Sonidos`) |
 
 **Submenú Moverse** (como Ajustes: cada pellizco cambia el valor y el menú sigue abierto):
 
@@ -121,6 +122,32 @@ anillo en la base de la planta con el mismo color; texto con el nombre y qué ha
 línea lila entre las manos y el factor (`x1,30`).
 
 La escala de cada planta se guarda en `Manipulable` y se multiplica por la del ajuste *Escala*.
+
+## Sonido
+
+Cada acción tiene un efecto de sonido corto (`Sonidos`). No hay archivos de audio: se sintetizan
+al arrancar con tonos y ruido filtrado (`Logica/Sintesis`), así que no hay nada que importar.
+
+| Cuándo | Cómo suena |
+|---|---|
+| Menú: abrir / cerrar / pasar por una opción / elegir | Dos notas que suben / que bajan / clic suave / "pop" |
+| Semilla: coger / lanzar / caer | Clic / soplido (más fuerte cuanto más rápido) / golpe sordo |
+| Planta: brota / queda llena de agua al regar | "Bloop" que sube y destellos / acorde |
+| Planta con sed (agua por debajo de la mitad, y otra vez por debajo del 20 %) | Dos notas que bajan, más agudas la segunda vez |
+| Planta seca | Nota grave que cae |
+| Regar | Agua continua mientras se hace el gesto |
+| Podar | "Chas-chas" de tijeras |
+| Mover: apuntar a otra planta / coger / soltar | Clic / nota que sube / nota que baja y golpe |
+| Saltar / viaje del mapa / abrir el mapa / destino no válido | Soplido que sube / soplido largo / papel / dos notas graves |
+| Deslizarse (tirar del mundo, viaje del mapa) | Aire, más fuerte cuanto más rápido |
+| Cambiar de lugar | Arpegio |
+| Tutorial: paso hecho / completado; nueva partida | Dos notas / fanfarria |
+| Fin de la partida | Arpegio que baja |
+
+Los sonidos de cosas del mundo (plantas, semillas, tijeras, menú) son **3D**: salen de donde
+pasa y se oyen más flojos lejos. Así, el aviso de sed dice de oído qué planta lo necesita aunque
+esté detrás. Los avisos generales (partida, tutorial, saltos) suenan "en la cabeza". Los de
+objetos cambian un poco de tono cada vez para no cansar.
 
 ## Navegación: el invernadero
 
@@ -218,7 +245,7 @@ Las semillas siguen chocando con la sala real gracias a los rayos de profundidad
 
 `[AR] menu`, `[AR] planta`, `[AR] regando`, `[AR] partida`, `[AR] semilla`, `[AR] gesto`,
 `[AR] oclusion`, `[AR] sala`, `[AR] ajustes`, `[AR] poda`, `[AR] mover`, `[AR] tutorial`,
-`[AR] letras`, `[AR] invernadero`, `[AR] navegacion`.
+`[AR] letras`, `[AR] invernadero`, `[AR] navegacion`, `[AR] sonido`.
 
 Para saber por qué algo no responde:
 
@@ -236,6 +263,6 @@ que el Play vaya cada vez más lento. Para verlos, `Registro.Detallado = true` e
 ## Tests
 
 Los cálculos del modo Mover, de la navegación y del panel del tutorial (`Assets/Scripts/Geometria`, ensamblado
-`ProyectoAR.Geometria`) y el avance del tutorial (`Assets/Scripts/Logica`, ensamblado
+`ProyectoAR.Geometria`) y el avance del tutorial y la síntesis de sonido (`Assets/Scripts/Logica`, ensamblado
 `ProyectoAR.Logica`) tienen tests de EditMode en `Assets/Tests/EditMode`: *Window > General >
 Test Runner > EditMode > Run All*.

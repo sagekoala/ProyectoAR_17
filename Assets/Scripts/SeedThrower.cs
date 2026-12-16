@@ -81,6 +81,7 @@ public class SeedThrower : MonoBehaviour
             {
                 agarrando = true;
                 enMano = CrearSemilla();
+                Sonidos.Sonar(Sonido.SemillaCoger, punto);
                 Debug.Log("[AR] semilla: AGARRADA dist=" + dist.ToString("0.000"));
             }
             else if (agarrando && dist > UmbralSoltar)
@@ -144,6 +145,7 @@ public class SeedThrower : MonoBehaviour
         vel = Vector3.ClampMagnitude(vel * 1.3f, VelocidadMaxima);
 
         lanzadas++;
+        Sonidos.Sonar(Sonido.SemillaLanzar, enMano.position, Mathf.Clamp01(0.3f + vel.magnitude / VelocidadMaxima));
         Debug.Log("[AR] semilla: LANZADA vel=" + vel.magnitude.ToString("0.0") + " m/s");
         vuelo.Add(new Semilla { t = enMano, vel = vel, edad = 0f, inicio = enMano.position });
         enMano = null;
@@ -204,6 +206,7 @@ public class SeedThrower : MonoBehaviour
     void Aterrizar(Transform t, Vector3 punto, Camera cam)
     {
         t.position = punto;
+        Sonidos.Sonar(Sonido.SemillaCae, punto);
         Invernadero.Adoptar(t.gameObject); // en el invernadero, la semilla se mueve con el
         aterrizadasTotal++;
 

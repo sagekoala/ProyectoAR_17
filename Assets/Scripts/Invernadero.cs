@@ -92,6 +92,7 @@ public static class Invernadero
         Passthrough(false);
         Oclusion.Refrescar();
         EmpezarPartida();
+        Sonidos.Sonar(Sonido.Lugar);
         Debug.Log("[AR] invernadero: dentro (passthrough apagado, " + solidos.Count + " superficies)");
         LugarCambiado?.Invoke();
     }
@@ -103,6 +104,7 @@ public static class Invernadero
         Passthrough(true);
         Oclusion.Refrescar();
         EmpezarPartida();
+        Sonidos.Sonar(Sonido.Lugar);
         Debug.Log("[AR] invernadero: de vuelta en la sala real");
         LugarCambiado?.Invoke();
     }

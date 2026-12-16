@@ -170,16 +170,19 @@ public class Tutorial : MonoBehaviour
         menuAbiertoAntes = menu;
         if (!Activo) return;
 
+        bool celebrabaAntes = secuencia.Celebrando;
         if (secuencia.Actualizar(Time.time, pasos[secuencia.Paso].hecho()))
         {
             Olvidar();
             if (secuencia.Terminada)
             {
+                Sonidos.Sonar(Sonido.Fanfarria);
                 Terminar("completado");
                 return;
             }
             Debug.Log("[AR] tutorial: paso " + (secuencia.Paso + 1) + " " + pasos[secuencia.Paso].titulo);
         }
+        else if (secuencia.Celebrando && !celebrabaAntes) Sonidos.Sonar(Sonido.PasoTutorial);
 
         var cam = Camera.main;
         if (cam == null)

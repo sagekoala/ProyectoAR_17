@@ -56,6 +56,7 @@ public class Partida : MonoBehaviour
         Terminada = true;
         Sed.Pausada = true;
         aguantado = Time.time - inicio;
+        Sonidos.Sonar(Sonido.FinPartida);
         Debug.Log("[AR] partida: FIN, aguantado " + Reloj(aguantado) + ", max vivas " + maxVivas);
     }
 
@@ -91,7 +92,11 @@ public class Partida : MonoBehaviour
         bool palma = GestureRecognizer.Derecha == Gesto.Palma || GestureRecognizer.Izquierda == Gesto.Palma;
         if (!palma) { palmaDesde = -1f; return; }
         if (palmaDesde < 0f) palmaDesde = Time.time;
-        if (Time.time - palmaDesde >= SegundosReiniciar) Reiniciar();
+        if (Time.time - palmaDesde >= SegundosReiniciar)
+        {
+            Sonidos.Sonar(Sonido.Fanfarria);
+            Reiniciar();
+        }
     }
 
     void Pintar()
